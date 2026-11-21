@@ -363,6 +363,13 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         for (let index = 0; index < photoCount; index++) {
           if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
           setCaptureProgress(index + 1);
+          // Every photo after the first gets its own countdown, so guests can change pose between shots.
+          if (index > 0 && !externalMode) {
+            if (countdown > 0) {
+              for (let value = countdown; value > 0; value--) { setCountdownValue(value); await waitForCaptureDelay(1000, controller.signal); }
+              setCountdownValue(null);
+            } else await waitForCaptureDelay(650, controller.signal);
+          }
           let saved: SavedPhoto;
           if (externalMode) saved = await nextExternalPhoto(controller.signal);
           else {
@@ -375,9 +382,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           setRoundPhotoIds(current => [...current, saved.id]);
           savedPhotoIds.push(saved.id);
           try { roundRecords.push((await window.koko.readPhoto(saved.id)).photo); } catch { /* The original is safely saved; preview loading can recover later. */ }
-          try { await onCapture(saved); } catch { setCaptureNotice(th ? 'บันทึกภาพแล้ว แต่โหลดตัวอย่างภาพไม่สำเร็จ' : 'Photo saved, but the gallery preview did not refresh.'); }
-          if (index < photoCount - 1 && !externalMode) await waitForCaptureDelay(650, controller.signal);
-        }
+          try { await onCapture(saved); } catch { setCaptureNotice(th ? 'บันทึกภาพแล้ว แต่โหลดตัวอย่างภาพไม่สำเร็จ' : 'Photo saved, but the gallery preview did not refresh.'); }        }
       } else {
         if (!stream || !video) throw new Error(th ? 'ยังไม่ได้เชื่อมต่อกล้อง' : 'Camera is not connected.');
         if (typeof MediaRecorder === 'undefined') throw new Error(th ? 'เครื่องนี้ไม่รองรับการอัดวิดีโอ' : 'Video recording is not supported on this device.');
@@ -703,7 +708,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         {showGrid && stream && <div className="composition-grid" aria-hidden="true"><i /><i /><i /><i /></div>}
         {stream && <span className="live-badge"><i /> LIVE</span>}
         {!stream && cameraState === 'connecting' && <div className="preview-loading" role="status"><span className="loading-mark">◌</span>{th ? 'กำลังเชื่อมต่อกล้อง…' : 'Connecting camera…'}</div>}
-        {countdownValue !== null && <div className="countdown-overlay" role="status">{countdownValue}</div>}
+        {countdownValue !== null && <div className="countdown-overlay" role="status">{countdownValue}{captureMode === 'photo' && photoCount > 1 && <small className="countdown-shot">{th ? `ภาพที่ ${Math.max(captureProgress, 1)}/${photoCount}` : `Photo ${Math.max(captureProgress, 1)}/${photoCount}`}</small>}</div>}
       </div>
       {onCapture && !stream && captureMode === 'photo' && <section className="sample-session-card"><div><strong>{th ? 'ทดลองโดยไม่ใช้กล้อง' : 'Try a sample session'}</strong><small>{th ? 'ใช้ภาพตัวอย่างในแอป เพื่อทดสอบการบันทึก เทมเพลต คลังภาพ และอัลบั้ม' : 'Use built-in sample portraits to try saving, templates, the library, and private albums.'}</small></div><button className="camera-secondary" type="button" onClick={() => void runSamplePhotoSession()} disabled={!storageReady || storageSpaceLow || capturing || reviewing}>{capturing ? (th ? 'กำลังบันทึกตัวอย่าง…' : 'Saving samples…') : (th ? `เริ่มตัวอย่าง ${guestMode && guestTemplate ? guestTemplate.count : photoCount} ภาพ` : `Preview ${guestMode && guestTemplate ? guestTemplate.count : photoCount} sample photo(s)`)}</button></section>}
       {onCapture && <>

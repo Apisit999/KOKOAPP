@@ -353,6 +353,7 @@ button { -webkit-tap-highlight-color: transparent }
 .live-badge { z-index: 4; top: 14px; right: 14px; left: auto; gap: 7px; padding: 7px 10px; border-color: rgba(216,181,106,.3); border-radius: 5px; background: rgba(9,9,9,.83); color: var(--gold-light); font-size: var(--fs-xs); letter-spacing: .12em }
 .live-badge i { width: 6px; height: 6px; background: #c5a861; box-shadow: 0 0 0 3px rgba(216,181,106,.12) }
 .preview-loading { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid rgba(216,181,106,.17); border-radius: 8px; background: rgba(9,9,9,.84); color: #d4c9aa; font-size: var(--fs-base) }
+.countdown-shot { position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--sans, sans-serif); font-size: 14px; letter-spacing: .04em; color: var(--gold-light); background: rgba(9,9,9,.82); padding: 3px 10px; border-radius: 999px }
 .countdown-overlay { z-index: 4; width: 104px; height: 104px; background: rgba(9,9,9,.82); color: var(--gold-light); font-family: var(--serif); font-size: 60px }
 .capture-strip { display: grid; grid-template-columns: minmax(0,1fr) 93px; align-items: center; gap: 12px; min-width: 0; padding: 11px 12px; border: 1px solid rgba(216,181,106,.2); border-radius: 10px; background: linear-gradient(115deg,#111 0%,#101010 75%,#12110e 100%) }
 .strip-main { min-width: 0 }
