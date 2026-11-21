@@ -2,11 +2,13 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 export type StudioAlbum = { clientEventId: string; name: string; date: string | null; photoCount: number; createdAt: string };
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isGif } from '../../shared/gif-encoder.ts';
 
 /** Calls the KOKO Studio website. The license runtime adds device id, product id and the signed entitlement. */
 export type StudioCloudApi = { call(route: string, payload: Record<string, unknown>): Promise<unknown> };
-export type StudioUpload = (url: string, bytes: Uint8Array) => Promise<void>;
-export type StudioCloudPhoto = { id: string; bytes: Uint8Array };
+export type StudioUpload = (url: string, bytes: Uint8Array, contentType: string) => Promise<void>;
+/** kind 'gif': an animated GIF / Boomerang clip, uploaded to the same album as the photos. */
+export type StudioCloudPhoto = { id: string; bytes: Uint8Array; kind?: 'gif' };
 /**
  * token / registered: a link made on this PC (works offline). The server learns it on the next upload of the session.
  * shortCode / eventUrl: printed under the QR for guests who cannot scan; known only after registration.
@@ -64,11 +66,11 @@ export class StudioCloudClient {
    * Sessions that still have work for the cloud: a photo that was never confirmed, or a link made on this PC that the server
    * has not been told about yet. Reads the index once, so it is cheap to ask every minute even with hundreds of sessions.
    */
-  pendingSessionIds(sessions: Array<{ id: string; photoIds: string[]; compositionPhotoId?: string }>): string[] {
+  pendingSessionIds(sessions: Array<{ id: string; photoIds: string[]; compositionPhotoId?: string; gifIds?: string[] }>): string[] {
     const index = this.read();
     const uploaded = new Set(index.uploaded);
     return sessions.filter(session => {
-      const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
+      const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.gifIds ?? [])];
       if (photoIds.some(id => !uploaded.has(id.replace(/-/g, '')))) return true;
       const share = index.shares[session.id];
       return Boolean(share?.token && !share.registered && !share.revoked);
@@ -164,14 +166,14 @@ export class StudioCloudClient {
     let uploaded = 0;
     for (const photo of pending) {
       const photoId = photo.id.replace(/-/g, '');
-      if (!HEX32.test(photoId) || photo.bytes.byteLength < 1 || photo.bytes.byteLength > MAX_CLOUD_PHOTO_BYTES) throw new StudioCloudError('invalid_photo', true);
+      if (!HEX32.test(photoId) || photo.bytes.byteLength < 1 || photo.bytes.byteLength > MAX_CLOUD_PHOTO_BYTES || (photo.kind === 'gif' && !isGif(photo.bytes))) throw new StudioCloudError('invalid_photo', true);
       const init = await this.send('/v1/desktop/cloud/photos/init', {
-        eventId: serverEventId, photoId, size: photo.bytes.byteLength, sha256: createHash('sha256').update(photo.bytes).digest('hex'), sessionId: input.sessionId
+        eventId: serverEventId, photoId, size: photo.bytes.byteLength, sha256: createHash('sha256').update(photo.bytes).digest('hex'), sessionId: input.sessionId, ...(photo.kind ? { kind: photo.kind } : {})
       });
       if (!isObject(init)) throw new StudioCloudError('bad_response', false);
       if (init.alreadyUploaded !== true) {
         if (typeof init.uploadUrl !== 'string' || !init.uploadUrl.startsWith('https://')) throw new StudioCloudError('bad_response', false);
-        await this.upload(init.uploadUrl, photo.bytes);
+        await this.upload(init.uploadUrl, photo.bytes, photo.kind === 'gif' ? 'image/gif' : 'image/jpeg');
         await this.send('/v1/desktop/cloud/photos/confirm', { photoId });
       }
       // Recorded only after the server confirmed it, so a crash in between just repeats a harmless init.

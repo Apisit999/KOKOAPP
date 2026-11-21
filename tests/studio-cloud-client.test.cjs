@@ -21,7 +21,7 @@ function make(overrides = {}) {
     if (route.endsWith('/init')) return { photoId: 'x', alreadyUploaded: false, uploadUrl: 'https://upload.example.invalid/k?sig=1' };
     return { photoId: 'x', status: 'ready' };
   } };
-  const client = new StudioCloudClient(dir, api, async (url, data) => { puts.push({ url, size: data.byteLength }); });
+  const client = new StudioCloudClient(dir, api, async (url, data, contentType) => { puts.push({ url, size: data.byteLength, contentType }); });
   return { dir, calls, puts, client };
 }
 const session = (photos, extra = {}) => ({ sessionId: SESSION, eventId: null, eventName: 'Wedding A', photos, ...extra });
@@ -236,4 +236,32 @@ test('pendingSummary: counts waiting rounds, photos and unregistered links, and 
   assert.deepEqual(client.pendingSummary(sessions), { cloudUsed: false, sessions: 2, photos: 3, unregisteredLinks: 0 });
   writeFileSync(path.join(dir, 'studio-cloud-index.json'), JSON.stringify({ schemaVersion: 1, events: {}, uploaded: [P1.replace(/-/g, '')], shares: {}, cloudReady: true }));
   assert.deepEqual(client.pendingSummary(sessions), { cloudUsed: true, sessions: 1, photos: 1, unregisteredLinks: 0 });
+});
+
+test('a GIF clip is announced as kind gif, sent as image/gif, and a fake GIF is refused before any call', async () => {
+  const { encodeGif } = require('../src/shared/gif-encoder.ts');
+  const px = c => ({ rgba: new Uint8ClampedArray(Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? 255 : c[i % 4]))) });
+  const gif = encodeGif([px([255, 0, 0]), px([0, 0, 255])], 2, 2, 100);
+  const f = make();
+  const result = await f.client.uploadSession(session([{ id: P1, bytes: bytes('jpeg') }, { id: P2, bytes: gif, kind: 'gif' }]));
+  assert.deepEqual(result, { uploaded: 2, skipped: 0 });
+  const inits = f.calls.filter(c => c.route.endsWith('/init'));
+  assert.equal(inits[0].payload.kind, undefined, 'photos are unchanged');
+  assert.equal(inits[1].payload.kind, 'gif');
+  assert.deepEqual(f.puts.map(p => p.contentType), ['image/jpeg', 'image/gif']);
+  assert.equal(f.client.isUploaded(P2), true);
+
+  const bad = make();
+  await assert.rejects(bad.client.uploadSession(session([{ id: P2, bytes: bytes('<html>not a gif</html>'), kind: 'gif' }])), error => error instanceof StudioCloudError && error.code === 'invalid_photo');
+  assert.equal(bad.puts.length, 0);
+});
+
+test('a session with only a GIF still counts as waiting for the cloud until the GIF is up', async () => {
+  const f = make();
+  const waiting = [{ id: SESSION, photoIds: [], gifIds: [P2] }];
+  assert.deepEqual(f.client.pendingSessionIds(waiting), [SESSION]);
+  const { encodeGif } = require('../src/shared/gif-encoder.ts');
+  const gif = encodeGif([{ rgba: new Uint8ClampedArray(16).fill(200) }], 2, 2, 100);
+  await f.client.uploadSession(session([{ id: P2, bytes: gif, kind: 'gif' }]));
+  assert.deepEqual(f.client.pendingSessionIds(waiting), []);
 });

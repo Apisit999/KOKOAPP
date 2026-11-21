@@ -1,6 +1,6 @@
 import type { RetryBackoff } from './retry-backoff.ts';
 
-export type RecoverableSession = { id: string; photoIds: string[]; compositionPhotoId?: string };
+export type RecoverableSession = { id: string; photoIds: string[]; compositionPhotoId?: string; gifIds?: string[] };
 
 /**
  * One pass over the sessions that still wait for the cloud. Failures never throw: they are scheduled for a later pass.

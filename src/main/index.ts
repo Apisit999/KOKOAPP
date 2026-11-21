@@ -361,8 +361,8 @@ function photoCloud() {
 }
 function studioCloud() {
   if (!studioCloudClient) {
-    studioCloudClient = new StudioCloudClient(dataDir(), { call: (route, payload) => licenses().studioCloudCall(route, payload) }, async (url, bytes) => {
-      const response = await fetch(url, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: Buffer.from(bytes), signal: AbortSignal.timeout(120_000) });
+    studioCloudClient = new StudioCloudClient(dataDir(), { call: (route, payload) => licenses().studioCloudCall(route, payload) }, async (url, bytes, contentType) => {
+      const response = await fetch(url, { method: 'PUT', headers: { 'content-type': contentType }, body: Buffer.from(bytes), signal: AbortSignal.timeout(120_000) });
       if (!response.ok) throw new Error('upload_failed');
     }, Date.now, LICENSE_API_BASE_URL || null);
   }
@@ -376,7 +376,9 @@ async function uploadCaptureSessionToStudioCloud(sessionId: string, manual = fal
   if (!root) return;
   const event = session.eventId ? events().get(session.eventId) : null;
   const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
-  const photos = photoIds.filter(id => !studioCloud().isUploaded(id)).map(id => ({ id, bytes: getPhotoStore(root).readPhoto(id).bytes }));
+  const photos: { id: string; bytes: Uint8Array; kind?: 'gif' }[] = photoIds.filter(id => !studioCloud().isUploaded(id)).map(id => ({ id, bytes: getPhotoStore(root).readPhoto(id).bytes }));
+  // Animated GIF / Boomerang clips go to the same album as the photos (WebM clips are not stored in the account yet).
+  for (const id of galleryGifIds(session)) if (!studioCloud().isUploaded(id)) photos.push({ id, bytes: getVideoStore(root).read(id).bytes, kind: 'gif' });
   if (!photos.length) { await studioCloud().ensureShare(session.id).catch(error => log('studio-cloud-share-failed', error, { sessionId })); return; }
   const result = await studioCloud().uploadSession({ sessionId: session.id, eventId: session.eventId, eventName: event?.name || `Photo session ${new Date(session.createdAt).toLocaleString('en-GB')}`, date: event?.date ?? null, photos });
   if (result.uploaded) { lastCloudUploadAt = new Date().toISOString(); lastCloudError = null; log('studio-cloud-uploaded', undefined, { sessionId, uploaded: result.uploaded }); }
@@ -462,7 +464,7 @@ async function recoverStudioCloudPending() {
   studioRecoveryRunning = true;
   try {
     await recoverStudioCloudSessions({
-      sessions: captureSessions().listForCloudRecovery(),
+      sessions: captureSessions().listForCloudRecovery().map(item => ({ ...item, gifIds: galleryGifIds(item) })),
       pendingIds: sessions => studioCloud().pendingSessionIds(sessions),
       upload: id => uploadCaptureSessionToStudioCloud(id),
       backoff: studioRecoveryBackoff,
