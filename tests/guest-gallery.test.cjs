@@ -120,3 +120,23 @@ test('galleryPage handles a single photo and stop() closes the port', async () =
   await server.stop();
   await assert.rejects(fetch(url));
 });
+
+test('all.zip contains every photo, valid for a real unzip, and unknown tokens get nothing', async () => {
+  const { server, TOKEN, photos } = makeServer();
+  await server.start(0, '127.0.0.1');
+  const base = `http://127.0.0.1:${server.status().port}`;
+  try {
+    const res = await fetch(`${base}/s/${TOKEN}/all.zip`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/zip');
+    const zip = Buffer.from(await res.arrayBuffer());
+    assert.equal(zip.readUInt32LE(0), 0x04034b50);
+    assert.equal(zip.readUInt16LE(zip.length - 12), photos.length);
+    const file = path.join(dir(), 'a.zip');
+    fs.writeFileSync(file, zip);
+    const out = path.join(dir(), 'x');
+    require('node:child_process').execFileSync('unzip', ['-o', file, '-d', out]);
+    photos.forEach((p, i) => assert.deepEqual(fs.readFileSync(path.join(out, `KOKO_${i + 1}.jpg`)), p));
+    assert.equal((await fetch(`${base}/s/${'B'.repeat(24)}/all.zip`)).status, 410);
+  } finally { await server.stop(); }
+});

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { buildZip } from './zip-store.ts';
 
 export type GalleryPhoto = { bytes: Uint8Array };
 export type GalleryRound = { title: string; photoCount: number; expiresAt: number };
@@ -32,7 +33,7 @@ h1{font-size:19px;margin:6px 0 4px;text-align:center;font-weight:600}.sub{margin
 .cell img{width:100%;height:100%;object-fit:cover;display:block}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#111e;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:6px;align-items:center}
 #all{width:min(100%,420px);padding:15px;border-radius:14px;border:0;background:#d9c9a3;color:#1a1508;font-size:17px;font-weight:700}
-#all:disabled{opacity:.6}#st{font-size:14px;min-height:1.3em;color:#c9c0ae}#st.ok{color:#9be3a8}#st.bad{color:#ff9d9d}
+#zip{color:#d9c9a3;font-size:14px;padding:4px 8px}#all:disabled{opacity:.6}#st{font-size:14px;min-height:1.3em;color:#c9c0ae}#st.ok{color:#9be3a8}#st.bad{color:#ff9d9d}
 #view{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
 #view img{max-width:100%;max-height:78vh;object-fit:contain}#view .row{display:flex;gap:10px}
 #view a,#view button{padding:12px 18px;border-radius:12px;border:1px solid #d9c9a3;background:#1d1a15;color:#f5efe4;font-size:16px;text-decoration:none}
@@ -42,7 +43,7 @@ h1{font-size:19px;margin:6px 0 4px;text-align:center;font-weight:600}.sub{margin
 <div id="banner" role="note"></div>
 <div class="grid">${grid}</div>
 <p class="hint" id="hint"></p>
-<div class="bar"><button id="all" type="button"></button><div id="st" role="status"></div></div>
+<div class="bar"><button id="all" type="button"></button><a id="zip" href="${base}/all.zip" download="KOKO_photos.zip"></a><div id="st" role="status"></div></div>
 <div id="view" role="dialog"><img id="big" alt=""><div class="row"><a id="dl" download></a><button id="close" type="button"></button></div></div>
 <script>
 (function(){
@@ -53,7 +54,7 @@ hold:th?'ทางลัด: กดค้างที่รูปแล้วเ
 inapp:th?'ถ้าบันทึกไม่ได้ ให้เปิดลิงก์นี้ในเบราว์เซอร์ปกติ (Safari / Chrome) ที่เมนู ••• แล้วเลือก “เปิดในเบราว์เซอร์”':'If saving does not work, open this page in your normal browser (Safari / Chrome) from the ••• menu.',
 legacy:th?'เบราว์เซอร์นี้ไม่รองรับบันทึกทีเดียว ระบบจะดาวน์โหลดทีละรูปให้':'This browser cannot save in one step; downloading one by one.'};
 function $(id){return document.getElementById(id);}
-$('sub').textContent=T.sub;$('all').textContent=T.all;$('hint').textContent=T.hold;$('dl').textContent=T.dl;$('close').textContent=T.close;
+$('sub').textContent=T.sub;$('all').textContent=T.all;$('zip').textContent=th?'หรือดาวน์โหลดทั้งหมดเป็นไฟล์ ZIP':'Or download everything as a ZIP';$('hint').textContent=T.hold;$('dl').textContent=T.dl;$('close').textContent=T.close;
 var ua=navigator.userAgent||'';if(/FBAN|FBAV|Instagram|Line\\//i.test(ua)){var b=$('banner');b.style.display='block';b.textContent=T.inapp;}
 function st(t,c){var e=$('st');e.textContent=t;e.className=c||'';}
 function url(i,size,dl){return B+'/p/'+i+'?size='+size+(dl?'&dl=1':'');}
@@ -144,13 +145,22 @@ export class GuestGalleryServer {
     };
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (url.pathname === '/healthz') { send(200, 'ok', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
-    const match = /^\/s\/([A-Za-z0-9_-]{20,40})(?:\/p\/(\d{1,3}))?\/?$/.exec(url.pathname);
+    const match = /^\/s\/([A-Za-z0-9_-]{20,40})(?:\/p\/(\d{1,3})|\/(all\.zip))?\/?$/.exec(url.pathname);
     if (!match) { send(404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
     if (request.method !== 'GET' && request.method !== 'HEAD') { send(405, 'Method not allowed'); return; }
     if (this.limited(request)) { send(429, 'Too many requests', { 'Retry-After': '30' }); return; }
     const token = match[1];
     const round = this.deps.resolve(token);
     if (!round) { send(410, expiredPage(), { 'Content-Type': 'text/html; charset=utf-8' }); return; }
+    if (match[3]) {
+      const files: { name: string; bytes: Uint8Array }[] = [];
+      for (let i = 0; i < round.photoCount; i++) { const photo = this.deps.readPhoto(token, i); if (photo) files.push({ name: `KOKO_${i + 1}.jpg`, bytes: photo.bytes }); }
+      if (!files.length) { send(404, 'Not found'); return; }
+      const zip = buildZip(files);
+      this.servedPhotos += files.length;
+      send(200, request.method === 'HEAD' ? '' : zip, { 'Content-Type': 'application/zip', 'Content-Length': String(zip.length), 'Content-Disposition': 'attachment; filename="KOKO_photos.zip"' });
+      return;
+    }
     if (match[2] === undefined) {
       this.servedPages++;
       send(200, galleryPage(round, token), { 'Content-Type': 'text/html; charset=utf-8' });
