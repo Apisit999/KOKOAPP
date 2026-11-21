@@ -5,7 +5,7 @@
 .DESCRIPTION
   - Photos: the folder chosen in the app is copied ADDITIVELY into <Destination>\photos. Nothing is ever deleted from the backup,
     so a photo removed on the booth by mistake is still in the backup. Running it every night only copies what is new.
-  - App data: the settings, events, rounds and upload history (*.json) go to <Destination>\data\<date-time>, one folder per run.
+  - App data: the settings, events, rounds and upload history and saved templates (*.json) go to <Destination>\data\<date-time>, one folder per run.
   - NOT copied on purpose: license-*.json (tied to this PC and secret) and guest-exit-pin.json. On a new PC, activate the licence again.
   - NOT covered: photo TEMPLATES live inside the app window's own storage, not in these files. Use the app's template export for them.
 

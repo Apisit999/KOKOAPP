@@ -63,6 +63,23 @@ function loadTemplates(): Template[] {
   } catch { return []; }
 }
 
+/**
+ * Templates live in localStorage; templates.json in the app data folder is a copy the backup script can take.
+ * Restores the copy when the browser profile was lost (returns true so the caller can reload), and creates the copy for existing installs.
+ */
+export async function syncTemplatesMirror(): Promise<boolean> {
+  try {
+    const local = localStorage.getItem(TEMPLATE_KEY);
+    const mirror = await window.koko.getTemplatesMirror();
+    if (local && local !== '[]') { if (mirror !== local) await window.koko.saveTemplatesMirror(local); return false; }
+    if (!mirror) return false;
+    const parsed: unknown = JSON.parse(mirror);
+    if (!Array.isArray(parsed) || parsed.length === 0) return false;
+    localStorage.setItem(TEMPLATE_KEY, mirror);
+    return true;
+  } catch { return false; }
+}
+
 export function loadGuestTemplate(): GuestTemplate | null {
   try {
     const id = localStorage.getItem(ACTIVE_TEMPLATE_KEY);
@@ -267,7 +284,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
       onMessage(th ? 'เทมเพลตรวมใหญ่เกินไป กรุณาลดขนาดไฟล์กรอบหรือลบเทมเพลตที่ไม่ใช้' : 'Templates use too much local storage. Reduce frame image sizes or remove unused templates.');
       return false;
     }
-    try { localStorage.setItem(TEMPLATE_KEY, serialized); setSaved(next); return true; }
+    try { localStorage.setItem(TEMPLATE_KEY, serialized); setSaved(next); void window.koko.saveTemplatesMirror(serialized).catch(() => undefined); return true; }
     catch { onMessage(th ? 'บันทึกเทมเพลตไม่สำเร็จ พื้นที่จัดเก็บในเครื่องอาจเต็ม' : 'Could not save template. Local app storage may be full.'); return false; }
   }
   async function exportTemplates() {

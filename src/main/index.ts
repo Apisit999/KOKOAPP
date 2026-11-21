@@ -988,6 +988,17 @@ app.on('ready', () => {
     if (!share.shareUrl) throw new Error('This round has no guest link yet. Upload it first.');
     await sendReceipt(settings.printer, repeat(buildReceipt({ shareUrl: share.shareUrl, shortCode: share.shortCode, eventUrl: share.eventUrl, expiresAt: share.expiresAt, paper: settings.paper, captionRaster, footerRaster, logoRaster: readReceiptLogo() })));
   });
+  // Templates live in the window's localStorage; a copy in templates.json lets the booth backup script cover them and restores them if the browser profile is lost.
+  const templatesMirrorFile = () => path.join(dataDir(), 'templates.json');
+  ipcMain.handle('koko:templates-mirror-get', event => { trusted(event); try { const text = readFileSync(templatesMirrorFile(), 'utf8'); return text.length <= 8_000_000 ? text : ''; } catch { return ''; } });
+  ipcMain.handle('koko:templates-mirror-save', (event, value: unknown) => {
+    trusted(event);
+    if (typeof value !== 'string' || value.length > 8_000_000) throw new Error('Invalid templates data');
+    JSON.parse(value);
+    const temporaryFile = `${templatesMirrorFile()}.tmp`;
+    try { mkdirSync(dataDir(), { recursive: true }); writeFileSync(temporaryFile, value, { encoding: 'utf8', mode: 0o600 }); renameSync(temporaryFile, templatesMirrorFile()); }
+    catch (error) { try { unlinkSync(temporaryFile); } catch { /* Keep the original error. */ } throw error; }
+  });
   ipcMain.handle('koko:slideshow-settings-get', event => { trusted(event); return slideshowSettings(); });
   ipcMain.handle('koko:slideshow-settings-save', (event, value: unknown) => {
     trusted(event);

@@ -150,6 +150,8 @@ export type Bridge = {
   getReceiptPrinterStatus(): Promise<PrinterStatus>;
   getSlideshowSettings(): Promise<SlideshowSettings>;
   saveSlideshowSettings(value: SlideshowSettings): Promise<SlideshowSettings>;
+  getTemplatesMirror(): Promise<string>;
+  saveTemplatesMirror(value: string): Promise<void>;
   getSlideshowPhotoIds(): Promise<{ settings: SlideshowSettings; ids: string[] }>;
   readSlideshowPhoto(id: string): Promise<string>;
   listFonts(): Promise<FontRecord[]>;

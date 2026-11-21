@@ -9,7 +9,7 @@ import { AccountLinkCard } from './account-link-card';
 import { UpdateBanner } from './update-banner';
 import { TemplatesPage } from './templates';
 import { refreshFonts } from './fonts';
-import { loadGuestTemplate, type GuestTemplate } from './templates';
+import { loadGuestTemplate, syncTemplatesMirror, type GuestTemplate } from './templates';
 import { EventsPage } from './events';
 import { cameraManager, PhotoThumb } from './ui-common';
 import { CaptureSessionsPage } from './sessions';
@@ -47,6 +47,8 @@ function App() {
   const [sessionsHasMore, setSessionsHasMore] = useState(false);
   const [sessionsLoadingMore, setSessionsLoadingMore] = useState(false);
   const [guestTemplate, setGuestTemplate] = useState<GuestTemplate | null>(() => loadGuestTemplate());
+  // Keep the on-disk copy of the templates in step (and restore it if this window's storage was wiped).
+  useEffect(() => { void syncTemplatesMirror().then(restored => { if (restored) window.location.reload(); }); }, []);
   const [guestDisplayActive, setGuestDisplayActive] = useState(false);
   const [availableGuestDisplays, setAvailableGuestDisplays] = useState<Array<{ id: number; label: string; width: number; height: number }>>([]);
   const [selectedGuestDisplayId, setSelectedGuestDisplayId] = useState<number | null>(null);
