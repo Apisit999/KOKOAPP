@@ -116,7 +116,7 @@ class Session {
     let resolveSocket!: (value: net.Socket) => void; let rejectSocket!: (reason: Error) => void;
     const ready = new Promise<net.Socket>((resolve, reject) => { resolveSocket = resolve; rejectSocket = reject; });
     ready.catch(() => undefined);
-    const timer = setTimeout(() => rejectSocket(new Error('Camera did not open the data connection')), DATA_WAIT_MS);
+    const timer = setTimeout(() => { server.close(); rejectSocket(new Error('Camera did not open the data connection')); }, DATA_WAIT_MS);
     server.on('connection', data => {
       // Only the client that logged in may attach to the data port.
       if (data.remoteAddress !== this.socket.remoteAddress) { data.destroy(); return; }
