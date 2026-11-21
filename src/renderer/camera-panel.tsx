@@ -111,6 +111,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     const status: GuestDisplayPayload['status'] = reviewing ? 'review' : countdownValue !== null ? 'countdown' : capturing || recordingVideo ? 'capturing' : cameraState === 'ready' && !noSignal ? 'ready' : cameraState === 'connecting' || cameraState === 'searching' ? 'connecting' : 'disconnected';
     const message = reviewing
       ? roundCloudUploaded && roundShareUrl ? (th ? 'สแกน QR เพื่อรับภาพและวิดีโอ' : 'Scan the QR to receive your photos and videos') : (th ? 'กำลังเตรียมผลงาน กรุณารอสักครู่' : 'Preparing your captures. Please wait.')
+      : externalMode && capturing ? (th ? `กดชัตเตอร์ที่กล้องได้เลย ภาพที่ ${Math.max(captureProgress, 1)} จาก ${photoCount}` : `Press the shutter on the camera. Photo ${Math.max(captureProgress, 1)} of ${photoCount}`)
       : cameraState === 'ready' && !noSignal ? (th ? 'พร้อมแล้ว เริ่มถ่ายได้เลย' : 'Ready when you are') : (th ? 'กรุณารอเจ้าหน้าที่ตรวจสอบกล้อง' : 'Please wait while the attendant checks the camera');
     guestDisplayPayloadRef.current = {
       language: th ? 'th' : 'en', eventName: activeEventName ?? '', status, mediaMode: captureMode,
@@ -119,7 +120,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       qrDataUrl: reviewing && roundShareUrl ? shareQrDataUrl : '', message
     };
     if (guestDisplayActive) void window.koko.publishGuestDisplay(guestDisplayPayloadRef.current).catch(() => undefined);
-  }, [guestDisplayActive, th, activeEventName, reviewing, countdownValue, capturing, recordingVideo, cameraState, noSignal, roundCloudUploaded, roundShareUrl, captureMode, reviewCount, roundPhotoIds.length, roundVideoId, shareQrDataUrl]);
+  }, [guestDisplayActive, th, activeEventName, reviewing, countdownValue, capturing, recordingVideo, cameraState, noSignal, roundCloudUploaded, roundShareUrl, captureMode, reviewCount, roundPhotoIds.length, roundVideoId, shareQrDataUrl, externalMode, captureProgress, photoCount]);
   useEffect(() => {
     if (!guestDisplayActive || cameraState !== 'ready' || !stream) return;
     const video = videoRef.current;
