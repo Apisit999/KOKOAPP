@@ -7,7 +7,6 @@
     so a photo removed on the booth by mistake is still in the backup. Running it every night only copies what is new.
   - App data: the settings, events, rounds and upload history and saved templates (*.json) go to <Destination>\data\<date-time>, one folder per run.
   - NOT copied on purpose: license-*.json (tied to this PC and secret) and guest-exit-pin.json. On a new PC, activate the licence again.
-  - NOT covered: photo TEMPLATES live inside the app window's own storage, not in these files. Use the app's template export for them.
 
 .PARAMETER Destination  Backup folder, e.g. E:\KOKO-backup
 .PARAMETER DataDir      The app's data folder. Default: %APPDATA%\koko-photobooth

@@ -62,3 +62,17 @@
    ```
    สคริปต์คัดลอกรูปและข้อมูลงาน ไม่ลบอะไรจากเครื่อง และไม่คัดลอกไฟล์ License
 4. ปิดโปรแกรม ปิดกล้อง ปิดเครื่องพิมพ์
+
+## ภาคผนวก: สำรองอัตโนมัติและกู้คืนข้อมูล
+
+**ตั้งให้สำรองทุกวัน (ครั้งเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล):**
+```
+powershell -ExecutionPolicy Bypass -File scripts\install-backup-task.ps1 -Destination E:\KOKO-backup
+```
+ค่าเริ่มต้นสำรองเวลา 03:00 ถ้าเครื่องปิดอยู่จะสำรองทันทีที่เปิดเครื่อง ทดลองสั่งทันที: `Start-ScheduledTask -TaskName "KOKO Studio daily backup"` ยกเลิก: เพิ่ม `-Remove`
+
+**กู้คืนบนเครื่องใหม่หรือหลังฮาร์ดดิสก์เสีย** (ปิดโปรแกรม KOKO Studio ก่อน):
+1. ดูก่อนว่าจะกู้อะไร (ยังไม่แก้อะไร): `powershell -ExecutionPolicy Bypass -File scripts\restore-booth-data.ps1 -Backup E:\KOKO-backup`
+2. กู้จริง เพิ่ม `-Apply` ถ้าชื่อไดรฟ์รูปเปลี่ยน ระบุ `-PhotoRoot D:\Photos` ด้วย
+3. สคริปต์เก็บไฟล์เดิมที่ถูกทับไว้ในโฟลเดอร์ `before-restore-…` และไม่ลบรูปใดเลย
+4. เปิดโปรแกรม ใช้ License ใหม่ (ไม่ได้สำรองไฟล์ License) และตั้ง PIN ออกจากหน้าแขกใหม่
