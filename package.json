@@ -47,6 +47,7 @@
     "test:albums": "node --test tests/cloud-albums.test.cjs",
     "test:auto-mode": "node --test tests/auto-mode.test.cjs",
     "test:chroma": "node --test tests/chroma-key.test.cjs",
+    "test:ai-background": "node --test tests/person-mask.test.cjs tests/chroma-key.test.cjs",
     "test:gif": "node --test tests/gif-encoder.test.cjs tests/video-store.test.cjs tests/guest-gallery.test.cjs",
     "test:font-store": "node --test tests/font-store.test.cjs",
     "test:error-text": "node --test tests/error-text.test.cjs",
@@ -62,6 +63,7 @@
   "dependencies": {
     "@fontsource/cormorant-garamond": "5.3.0",
     "@fontsource/noto-sans-thai": "5.3.0",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "@types/qrcode": "^1.5.5",
     "electron-squirrel-startup": "1.0.1",
     "qrcode": "^1.5.4",

@@ -9,6 +9,8 @@ module.exports = {
   packagerConfig: {
     name: appName,
     asar: true,
+    // On-device AI model and runtime (see assets/ai/README.md); read by the main process, outside the asar archive.
+    extraResource: [path.join(__dirname, 'assets', 'ai')],
     executableName,
     appBundleId: stagingBuild ? 'com.koko.studio.staging' : 'com.koko.studio',
     icon: path.join(__dirname, 'assets', 'koko-studio'),

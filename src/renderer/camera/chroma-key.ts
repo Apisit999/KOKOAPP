@@ -6,7 +6,8 @@ export const GREEN_TOLERANCE_MIN = 10;
 export const GREEN_TOLERANCE_MAX = 100;
 export const DEFAULT_GREEN_TOLERANCE = 45;
 
-export type GreenScreenSetting = { background: string; tolerance: number };
+/** method 'chroma' (default) removes a green backdrop; 'ai' finds the person with an on-device model, no green screen needed. */
+export type GreenScreenSetting = { background: string; tolerance: number; method?: 'chroma' | 'ai' };
 
 /** Alpha 0..255 for one pixel: 0 = pure backdrop, 255 = keep. Soft edge between the two thresholds. */
 export function keyAlpha(r: number, g: number, b: number, tolerance: number): number {
@@ -46,7 +47,19 @@ export function validGreenScreen(value: unknown): value is GreenScreenSetting {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
   return typeof item.background === 'string' && /^data:image\/(jpeg|png);base64,/.test(item.background) && item.background.length <= 900_000
-    && typeof item.tolerance === 'number' && item.tolerance >= GREEN_TOLERANCE_MIN && item.tolerance <= GREEN_TOLERANCE_MAX;
+    && typeof item.tolerance === 'number' && item.tolerance >= GREEN_TOLERANCE_MIN && item.tolerance <= GREEN_TOLERANCE_MAX
+    && (item.method === undefined || item.method === 'chroma' || item.method === 'ai');
+}
+
+/** The background picture scaled to fill (cover) and centred, as pixels the size of the photo. */
+export function coverBackground(backdrop: ImageBitmap, width: number, height: number): ImageData {
+  const bg = document.createElement('canvas');
+  bg.width = width; bg.height = height;
+  const context = bg.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Canvas is unavailable');
+  const scale = Math.max(width / backdrop.width, height / backdrop.height);
+  context.drawImage(backdrop, (width - backdrop.width * scale) / 2, (height - backdrop.height * scale) / 2, backdrop.width * scale, backdrop.height * scale);
+  return context.getImageData(0, 0, width, height);
 }
 
 /** Camera JPEG in, camera JPEG out with the backdrop replaced. The photo keeps its size. */
@@ -59,14 +72,7 @@ export async function applyGreenScreen(photo: Blob, setting: GreenScreenSetting)
     if (!context) throw new Error('Canvas is unavailable');
     context.drawImage(bitmap, 0, 0);
     const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-    // Background picture, scaled to fill (cover) and centred.
-    const bg = document.createElement('canvas');
-    bg.width = canvas.width; bg.height = canvas.height;
-    const bgContext = bg.getContext('2d', { willReadFrequently: true });
-    if (!bgContext) throw new Error('Canvas is unavailable');
-    const scale = Math.max(bg.width / backdrop.width, bg.height / backdrop.height);
-    bgContext.drawImage(backdrop, (bg.width - backdrop.width * scale) / 2, (bg.height - backdrop.height * scale) / 2, backdrop.width * scale, backdrop.height * scale);
-    compositeGreenScreen(frame.data, bgContext.getImageData(0, 0, bg.width, bg.height).data, setting.tolerance);
+    compositeGreenScreen(frame.data, coverBackground(backdrop, canvas.width, canvas.height).data, setting.tolerance);
     context.putImageData(frame, 0, 0);
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the green screen photo')), 'image/jpeg', 0.94));
   } finally { bitmap.close(); backdrop.close(); }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, screen, session, shell, safeStorage } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol, screen, session, shell, safeStorage } from 'electron';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
@@ -74,6 +74,20 @@ if (process.platform === 'win32') app.setAppUserModelId(stagingBuild ? 'com.squi
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 const defaults: Settings = { language: 'th', highContrast: false, fullscreen: false };
+// On-device AI (background removal): the model and runtime are files shipped with the app. A packaged window is a file:// page, which cannot
+// fetch() local files, so they are served through this internal scheme instead (no network port is opened; only the files listed below).
+protocol.registerSchemesAsPrivileged([{ scheme: 'koko-ai', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+const AI_FILES: Record<string, string> = { 'vision_wasm_internal.js': 'text/javascript', 'vision_wasm_internal.wasm': 'application/wasm', 'selfie_multiclass_256x256.tflite': 'application/octet-stream', 'selfie_segmenter.tflite': 'application/octet-stream' };
+const aiDirectory = () => app.isPackaged ? path.join(process.resourcesPath, 'ai') : path.join(app.getAppPath(), 'assets', 'ai');
+function registerAiProtocol() {
+  protocol.handle('koko-ai', request => {
+    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    const type = Object.prototype.hasOwnProperty.call(AI_FILES, name) ? AI_FILES[name] : null;
+    if (!type) return new Response('Not found', { status: 404 });
+    try { return new Response(readFileSync(path.join(aiDirectory(), name)), { headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } }); }
+    catch { return new Response('Not found', { status: 404 }); }
+  });
+}
 let mainWindow: BrowserWindow | null = null;
 let guestDisplayWindow: BrowserWindow | null = null;
 let guestModeActive = false;
@@ -788,6 +802,7 @@ function validGuestDisplayPayload(value: unknown): value is GuestDisplayPayload 
 }
 app.on('ready', () => {
   if (!hasSingleInstanceLock) return;
+  registerAiProtocol();
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const media = details as Electron.MediaAccessPermissionRequest;
     const videoOnly = media.mediaTypes?.includes('video') && !media.mediaTypes.includes('audio');

@@ -5,7 +5,7 @@ import { MIN_FREE_PHOTO_STORAGE_BYTES } from '../shared/contract';
 import type { PhotoRecord, SavedPhoto, SavedVideo, Settings, GuestDisplayPayload } from '../shared/contract';
 import { CameraError, type CameraDevice, type CameraStatus } from './camera/camera-adapter';
 import { videoLooksLikeNoSignal } from './camera/no-signal-check';
-import { applyGreenScreen } from './camera/chroma-key';
+import { swapBackground } from './camera/background-swap';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
 import { drawComposition, printableSheet } from './templates';
@@ -385,8 +385,11 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
             if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
             // Green screen: swap the backdrop before anything is saved, so the library, cloud, QR page and prints all get the finished photo.
             if (guestMode && guestTemplate?.greenScreen) {
-              try { blob = await applyGreenScreen(blob, guestTemplate.greenScreen); }
-              catch { setCaptureNotice(th ? 'เปลี่ยนฉากหลังไม่สำเร็จ บันทึกรูปต้นฉบับแทน' : 'Could not swap the background; the original photo was saved instead.'); }
+              try {
+                const swapped = await swapBackground(blob, guestTemplate.greenScreen);
+                blob = swapped.blob;
+                if (!swapped.swapped) setCaptureNotice(th ? 'ไม่พบคนในภาพ จึงบันทึกรูปต้นฉบับ' : 'Nobody was found in the photo, so the original was saved.');
+              } catch { setCaptureNotice(th ? 'เปลี่ยนฉากหลังไม่สำเร็จ บันทึกรูปต้นฉบับแทน' : 'Could not swap the background; the original photo was saved instead.'); }
             }
             const bytes = new Uint8Array(await blob.arrayBuffer());
             saved = await window.koko.savePhoto(bytes, grant.authorizationId);
