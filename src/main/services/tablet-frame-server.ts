@@ -2,7 +2,11 @@ import http from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lanAddress } from './phone-camera-server.ts';
 
-export type FrameChoice = { id: string; name: string; count: number; title: string; background: string; frame: string; video: boolean };
+/** preview: optional small JPEG of the real frame (data URL) rendered by the window. */
+export type FrameChoice = { id: string; name: string; count: number; title: string; background: string; frame: string; video: boolean; preview?: string };
+const PREVIEW_PREFIX = 'data:image/jpeg;base64,';
+export const MAX_PREVIEW_CHARS = 600_000;
+export const validPreview = (value: unknown): value is string => typeof value === 'string' && value.startsWith(PREVIEW_PREFIX) && value.length <= MAX_PREVIEW_CHARS;
 export type TabletFrameStatus = { enabled: boolean; url: string | null; chosenCount: number; lastError: string | null };
 export type TabletFrameDeps = {
   list(): FrameChoice[];
@@ -20,6 +24,7 @@ const PAGE = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta n
 h1{margin:0 0 6px;text-align:center;font-size:clamp(24px,4vw,40px);font-weight:600}p.sub{margin:0 0 24px;text-align:center;color:#c9c0ae;font-size:clamp(15px,2vw,20px)}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;max-width:1100px;margin:0 auto}
 .card{border:3px solid transparent;border-radius:18px;padding:0;background:#1b1b1b;color:inherit;font:inherit;cursor:pointer;overflow:hidden;text-align:center;min-height:44px}
+.card img.shot{display:block;width:calc(100% - 28px);margin:14px;border-radius:10px;aspect-ratio:3/4;object-fit:contain;background:transparent}
 .card .art{aspect-ratio:3/4;margin:14px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;border:6px solid}
 .card .t{font-size:17px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}.card .c{font-size:14px;opacity:.75}
 .card .n{padding:0 12px 16px;font-size:18px;font-weight:600}
@@ -29,7 +34,7 @@ h1{margin:0 0 6px;text-align:center;font-size:clamp(24px,4vw,40px);font-weight:6
 <script>
 (function(){
 var th=(navigator.language||'th').toLowerCase().indexOf('th')===0,base=location.pathname.replace(/\\/$/,'');
-var T={h:th?'เลือกกรอบภาพของคุณ':'Choose your frame',s:th?'แตะกรอบที่ชอบ แล้วกลับไปที่ตู้ถ่ายรูปได้เลย':'Tap the frame you like, then step up to the booth.',photos:th?' ภาพ':' photos',video:th?'วิดีโอ':'Video',ok:th?'เลือกแล้ว':'Selected',bad:th?'เลือกไม่สำเร็จ ลองอีกครั้ง':'Could not select. Try again.',none:th?'ยังไม่มีกรอบ ให้เจ้าหน้าที่สร้างเทมเพลตก่อน':'No frames yet. Ask the attendant to create a template.'};
+var T={h:th?'เลือกกรอบภาพของคุณ':'Choose your frame',s:th?'แตะกรอบที่ชอบ แล้วกลับไปที่ตู้ถ่ายรูปได้เลย':'Tap the frame you like, then step up to the booth.',photos:th?' ภาพ':' photos',photo:th?' ภาพ':' photo',video:th?'วิดีโอ':'Video',ok:th?'เลือกแล้ว':'Selected',bad:th?'เลือกไม่สำเร็จ ลองอีกครั้ง':'Could not select. Try again.',none:th?'ยังไม่มีกรอบ ให้เจ้าหน้าที่สร้างเทมเพลตก่อน':'No frames yet. Ask the attendant to create a template.'};
 document.getElementById('h').textContent=T.h;document.getElementById('s').textContent=T.s;
 var grid=document.getElementById('grid'),msg=document.getElementById('msg'),sig='';
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
@@ -38,10 +43,12 @@ function render(d){
   if(!d.frames.length){grid.appendChild(el('p','sub',T.none));return;}
   d.frames.forEach(function(f){
     var b=el('button','card'+(f.id===d.activeId?' on':''));b.type='button';b.setAttribute('role','listitem');
-    var art=el('div','art');art.style.background=f.background;art.style.borderColor=f.frame;
+    if(f.preview){var im=el('img','shot');im.src=base+'/p/'+f.index+'?v='+f.preview;im.alt='';b.appendChild(im);}
+    else{var art=el('div','art');art.style.background=f.background;art.style.borderColor=f.frame;
     art.style.color=/^#(f|e|d|c)/i.test(f.background)?'#222':'#fff';
-    art.appendChild(el('div','t',f.title||f.name));art.appendChild(el('div','c',f.video?T.video:f.count+T.photos));
-    b.appendChild(art);b.appendChild(el('div','n',f.name));
+    art.appendChild(el('div','t',f.title||f.name));art.appendChild(el('div','c',f.video?T.video:f.count+(f.count===1?T.photo:T.photos)));
+    b.appendChild(art);}
+    b.appendChild(el('div','n',f.name+(f.preview?' · '+(f.video?T.video:f.count+(f.count===1?T.photo:T.photos)):'')));
     b.onclick=function(){fetch(base+'/choose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:f.id})}).then(function(r){if(!r.ok)throw 0;msg.className='';msg.textContent=T.ok+': '+f.name;load();}).catch(function(){msg.className='bad';msg.textContent=T.bad;});};
     grid.appendChild(b);
   });
@@ -101,12 +108,21 @@ export class TabletFrameServer {
     };
     try {
       const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-      const match = /^\/f\/([A-Za-z0-9_-]+)(?:\/(list|choose))?\/?$/.exec(path);
+      const match = /^\/f\/([A-Za-z0-9_-]+)(?:\/(list|choose)|\/p\/(\d{1,3}))?\/?$/.exec(path);
       if (!match || !this.tokenMatches(match[1])) { send(404, 'Not found'); return; }
+      if (match[3] !== undefined) {
+        const frame = this.deps.list()[Number(match[3])];
+        if (request.method !== 'GET' || !frame || !validPreview(frame.preview)) { send(404, 'Not found'); return; }
+        const bytes = Buffer.from(frame.preview.slice('data:image/jpeg;base64,'.length), 'base64');
+        if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) { send(404, 'Not found'); return; }
+        response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length), 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+        response.end(bytes); return;
+      }
       if (!match[2]) { if (request.method !== 'GET') { send(405, 'Method not allowed'); return; } send(200, PAGE, 'text/html; charset=utf-8'); return; }
       if (match[2] === 'list') {
         if (request.method !== 'GET') { send(405, 'Method not allowed'); return; }
-        const frames = this.deps.list().map(f => ({ id: f.id, name: f.name.slice(0, 80), count: f.count, title: f.title.slice(0, 80), background: safeColor(f.background, '#ffffff'), frame: safeColor(f.frame, '#d6b36a'), video: f.video }));
+        // preview here is only a short version tag; the picture itself is fetched from /p/<index>.
+        const frames = this.deps.list().map((f, index) => ({ index, preview: validPreview(f.preview) ? String(f.preview.length) + f.preview.slice(-12).replace(/[^A-Za-z0-9]/g, '') : '', id: f.id, name: f.name.slice(0, 80), count: f.count, title: f.title.slice(0, 80), background: safeColor(f.background, '#ffffff'), frame: safeColor(f.frame, '#d6b36a'), video: f.video }));
         send(200, JSON.stringify({ frames, activeId: this.deps.activeId() }), 'application/json'); return;
       }
       if (request.method !== 'POST') { send(405, 'Method not allowed'); return; }

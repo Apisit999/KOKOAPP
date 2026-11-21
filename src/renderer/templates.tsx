@@ -81,11 +81,42 @@ export async function syncTemplatesMirror(): Promise<boolean> {
 }
 
 /** The saved templates as the tablet chooser shows them, plus which one is active for guests. */
+const tabletPreviews = new Map<string, string>();
+/** Small JPEG of the real frame with empty photo boxes, for the tablet chooser. Video templates keep the colour card. */
+async function tabletPreview(template: Template): Promise<string | undefined> {
+  if (template.mediaMode === 'video') return undefined;
+  const key = JSON.stringify(template);
+  const cached = tabletPreviews.get(key);
+  if (cached) return cached;
+  try {
+    const full = document.createElement('canvas');
+    await drawComposition(full, [], template, true);
+    const scale = Math.min(1, 480 / Math.max(full.width, full.height));
+    const small = document.createElement('canvas');
+    small.width = Math.round(full.width * scale); small.height = Math.round(full.height * scale);
+    small.getContext('2d')?.drawImage(full, 0, 0, small.width, small.height);
+    const url = small.toDataURL('image/jpeg', 0.82);
+    if (url.length > 600_000) return undefined;
+    if (tabletPreviews.size > 100) tabletPreviews.clear();
+    tabletPreviews.set(key, url);
+    return url;
+  } catch { return undefined; }
+}
+let publishRun = 0;
 export function publishTabletFrames() {
+  const run = ++publishRun;
   try {
     const active = localStorage.getItem(ACTIVE_TEMPLATE_KEY);
-    const frames = loadTemplates().map(item => ({ id: item.id, name: item.name, count: item.count, title: item.title, background: item.background, frame: item.frame, video: item.mediaMode === 'video' }));
-    void window.koko.publishTabletFrames(frames, active).catch(() => undefined);
+    const templates = loadTemplates();
+    const base = templates.map(item => ({ id: item.id, name: item.name, count: item.count, title: item.title, background: item.background, frame: item.frame, video: item.mediaMode === 'video' }));
+    // Publish the list at once (colour cards), then again with pictures when they are ready.
+    void window.koko.publishTabletFrames(base, active).catch(() => undefined);
+    void (async () => {
+      const previews: (string | undefined)[] = [];
+      for (const item of templates) previews.push(await tabletPreview(item));
+      if (run !== publishRun) return;
+      await window.koko.publishTabletFrames(base.map((item, index) => (previews[index] ? { ...item, preview: previews[index] } : item)), active);
+    })().catch(() => undefined);
   } catch { /* The chooser just shows the last list. */ }
 }
 /** A guest tapped a frame on the tablet: make it the guest template, like "use for guests" on the templates page. */

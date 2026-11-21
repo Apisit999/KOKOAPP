@@ -30,7 +30,7 @@ import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
 import { PhoneCameraServer, lanAddress } from './services/phone-camera-server';
 import { FtpReceiver, newFtpPassword } from './services/ftp-receiver';
-import { TabletFrameServer, type FrameChoice } from './services/tablet-frame-server';
+import { TabletFrameServer, validPreview, type FrameChoice } from './services/tablet-frame-server';
 import { GalleryTokenStore } from './services/gallery-token-store';
 import { GuestGalleryServer } from './services/guest-gallery-server';
 import { KokoMemoryConnectionStore } from './services/koko-memory-connection-store';
@@ -1099,7 +1099,8 @@ app.on('ready', () => {
   ipcMain.handle('koko:tablet-frames-publish', (event, frames: unknown, activeId: unknown) => {
     trusted(event);
     if (!Array.isArray(frames) || frames.length > 100) throw new Error('Invalid frame list');
-    tabletFrames = frames.filter((item): item is FrameChoice => Boolean(item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && Number.isInteger(item.count) && typeof item.title === 'string' && typeof item.background === 'string' && typeof item.frame === 'string' && typeof item.video === 'boolean'));
+    tabletFrames = frames.filter((item): item is FrameChoice => Boolean(item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && Number.isInteger(item.count) && typeof item.title === 'string' && typeof item.background === 'string' && typeof item.frame === 'string' && typeof item.video === 'boolean'))
+      .map(item => ({ id: item.id, name: item.name, count: item.count, title: item.title, background: item.background, frame: item.frame, video: item.video, ...(validPreview(item.preview) ? { preview: item.preview } : {}) }));
     tabletActiveId = typeof activeId === 'string' ? activeId : null;
   });
   ipcMain.handle('koko:tablet-frame-status', event => { trusted(event); return tabletFrameServer.status(); });

@@ -49,3 +49,21 @@ test('stop() ends access and the token changes on restart', async () => {
   await server.stop();
   await assert.rejects(fetch(second));
 });
+
+test('a frame preview is served as a real JPEG by position; bad previews and indexes give 404', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 0xff, 0xd9]);
+  const withPreview = [
+    { id: 'a', name: 'A', count: 2, title: '', background: '#fff', frame: '#000', video: false, preview: 'data:image/jpeg;base64,' + jpeg.toString('base64') },
+    { id: 'b', name: 'B', count: 1, title: '', background: '#fff', frame: '#000', video: false, preview: 'data:image/png;base64,AAAA' }
+  ];
+  await run(async ({ url }) => {
+    const list = await (await fetch(`${url}/list`)).json();
+    assert.ok(list.frames[0].preview, 'first frame announces a picture');
+    assert.equal(list.frames[1].preview, '', 'a non-JPEG preview is not announced');
+    const res = await fetch(`${url}/p/0`);
+    assert.equal(res.status, 200); assert.equal(res.headers.get('content-type'), 'image/jpeg');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), jpeg);
+    assert.equal((await fetch(`${url}/p/1`)).status, 404);
+    assert.equal((await fetch(`${url}/p/7`)).status, 404);
+  }, { list: () => withPreview });
+});
