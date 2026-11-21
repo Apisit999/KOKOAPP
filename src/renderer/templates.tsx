@@ -8,6 +8,7 @@ import { filterCss, isPhotoFilter, PHOTO_FILTERS, type PhotoFilterId } from '../
 import { allowedCounts, bestSizeFor, canvasSize, countAfterSizeChange, countAllowed, isTemplateSize, sizeInfo, TEMPLATE_SIZES, type TemplateCount, type TemplateSizeId } from '../shared/template-size';
 import { addFontFromBytes, base64ToBytes, bytesToBase64, ensureFonts, fontStack, importFontFiles, refreshFonts, removeFont, useFonts } from './fonts';
 import { TEMPLATE_PRESETS, applyTemplatePreset, isLightBackground } from './template-presets';
+import { DEFAULT_GREEN_TOLERANCE, GREEN_TOLERANCE_MAX, GREEN_TOLERANCE_MIN, validGreenScreen, type GreenScreenSetting } from './camera/chroma-key';
 
 type Template = {
   id: string;
@@ -29,6 +30,8 @@ type Template = {
   mediaMode?: 'photo' | 'video';
   videoSeconds?: number;
   filter?: PhotoFilterId;
+  /** Green screen: when set, the green backdrop of each guest photo is replaced by this picture at capture time. */
+  greenScreen?: GreenScreenSetting;
   textLayers?: CaptureTextLayer[];
   videoTextLayers?: CaptureTextLayer[];
   imageLayers?: CaptureImageLayer[];
@@ -59,7 +62,7 @@ function loadTemplates(): Template[] {
       && typeof item.footer === 'string' && typeof item.background === 'string'
       && typeof item.frame === 'string' && typeof item.showDate === 'boolean'
       && typeof item.logo === 'string'))
-      .map(item => ({ ...item, overlay: typeof item.overlay === 'string' ? item.overlay : '', videoOverlay: typeof item.videoOverlay === 'string' ? item.videoOverlay : '', filter: isPhotoFilter(item.filter) ? item.filter : undefined, mediaMode: item.mediaMode === 'video' ? 'video' as const : undefined, videoSeconds: item.mediaMode === 'video' && [5, 15, 20].includes(item.videoSeconds as number) ? item.videoSeconds as number : undefined, size: isTemplateSize(item.size) ? item.size : undefined, fontId: typeof item.fontId === 'string' && /^[0-9a-f]{32}$/.test(item.fontId) ? item.fontId : undefined, slots: Array.isArray(item.slots) && item.slots.length === item.count && item.slots.every(isValidPhotoSlot) ? item.slots : undefined, videoFrame: isValidPhotoSlot(item.videoFrame) ? item.videoFrame : { x: 0, y: 0, width: 100, height: 100 }, videoAspect: typeof item.videoAspect === 'number' && item.videoAspect >= 0.2 && item.videoAspect <= 5 ? item.videoAspect : undefined, textLayers: Array.isArray(item.textLayers) && item.textLayers.length <= 6 && item.textLayers.every(validTextLayer) ? item.textLayers : [], videoTextLayers: Array.isArray(item.videoTextLayers) && item.videoTextLayers.length <= 6 && item.videoTextLayers.every(validTextLayer) ? item.videoTextLayers : [], imageLayers: Array.isArray(item.imageLayers) && item.imageLayers.length <= MAX_STICKER_LAYERS && item.imageLayers.every(validImageLayer) ? item.imageLayers : [], videoImageLayers: Array.isArray(item.videoImageLayers) && item.videoImageLayers.length <= MAX_STICKER_LAYERS && item.videoImageLayers.every(validImageLayer) ? item.videoImageLayers : [] }));
+      .map(item => ({ ...item, greenScreen: validGreenScreen(item.greenScreen) ? item.greenScreen : undefined, overlay: typeof item.overlay === 'string' ? item.overlay : '', videoOverlay: typeof item.videoOverlay === 'string' ? item.videoOverlay : '', filter: isPhotoFilter(item.filter) ? item.filter : undefined, mediaMode: item.mediaMode === 'video' ? 'video' as const : undefined, videoSeconds: item.mediaMode === 'video' && [5, 15, 20].includes(item.videoSeconds as number) ? item.videoSeconds as number : undefined, size: isTemplateSize(item.size) ? item.size : undefined, fontId: typeof item.fontId === 'string' && /^[0-9a-f]{32}$/.test(item.fontId) ? item.fontId : undefined, slots: Array.isArray(item.slots) && item.slots.length === item.count && item.slots.every(isValidPhotoSlot) ? item.slots : undefined, videoFrame: isValidPhotoSlot(item.videoFrame) ? item.videoFrame : { x: 0, y: 0, width: 100, height: 100 }, videoAspect: typeof item.videoAspect === 'number' && item.videoAspect >= 0.2 && item.videoAspect <= 5 ? item.videoAspect : undefined, textLayers: Array.isArray(item.textLayers) && item.textLayers.length <= 6 && item.textLayers.every(validTextLayer) ? item.textLayers : [], videoTextLayers: Array.isArray(item.videoTextLayers) && item.videoTextLayers.length <= 6 && item.videoTextLayers.every(validTextLayer) ? item.videoTextLayers : [], imageLayers: Array.isArray(item.imageLayers) && item.imageLayers.length <= MAX_STICKER_LAYERS && item.imageLayers.every(validImageLayer) ? item.imageLayers : [], videoImageLayers: Array.isArray(item.videoImageLayers) && item.videoImageLayers.length <= MAX_STICKER_LAYERS && item.videoImageLayers.every(validImageLayer) ? item.videoImageLayers : [] }));
   } catch { return []; }
 }
 
@@ -486,6 +489,22 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
       reader.readAsDataURL(file);
     } catch { onMessage(th ? 'ไฟล์กรอบ PNG นี้เปิดไม่ได้' : 'This PNG frame could not be opened.'); }
   }
+  /** Background for the green screen: any JPEG/PNG, shrunk to at most 1600 px so the template stays small. */
+  async function uploadGreenBackground(file?: File) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 8 * 1024 * 1024) { onMessage(th ? 'ใช้ไฟล์ JPEG หรือ PNG ขนาดไม่เกิน 8 MB' : 'Use a JPEG or PNG up to 8 MB.'); return; }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      if (!validGreenScreen({ background: dataUrl, tolerance: DEFAULT_GREEN_TOLERANCE })) { onMessage(th ? 'ภาพฉากหลังใหญ่เกินไป ลองใช้ภาพที่เล็กลง' : 'That background is too large. Try a smaller picture.'); return; }
+      setTemplate(current => ({ ...current, greenScreen: { background: dataUrl, tolerance: current.greenScreen?.tolerance ?? DEFAULT_GREEN_TOLERANCE } }));
+    } catch { onMessage(th ? 'เปิดภาพฉากหลังนี้ไม่ได้' : 'This background picture could not be opened.'); }
+  }
   async function uploadVideoFrame(file?: File) {
     if (!file) return;
     if (file.type !== 'image/png' || file.size > 500 * 1024) {
@@ -573,6 +592,16 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
         <label className="template-field">{th ? 'กรอบ PNG โปร่งใส (ไม่เกิน 500 KB)' : 'Transparent PNG frame (up to 500 KB)'}<input type="file" accept="image/png" onChange={event => void uploadFrame(event.target.files?.[0])} /></label>
         <small className="muted">{th ? `ทำไฟล์ขนาด ${canvasSize(template.size, template.count).width} × ${canvasSize(template.size, template.count).height} พิกเซลสำหรับขนาดนี้ โดยเว้นช่องรูปเป็นพื้นหลังโปร่งใส` : `Use ${canvasSize(template.size, template.count).width} × ${canvasSize(template.size, template.count).height} pixels for this size, with transparent openings for the photos.`}</small>
         {template.overlay && <button type="button" className="text-link" onClick={() => update('overlay', '')}>{th ? 'นำกรอบออก' : 'Remove frame'}</button>}
+        <fieldset className="template-field green-screen-field"><legend>{th ? 'กรีนสกรีน (เปลี่ยนฉากหลังอัตโนมัติ)' : 'Green screen (automatic background)'}</legend>
+          <small className="muted">{th ? 'ใช้ผ้าหรือฉากสีเขียวด้านหลังแขก เมื่อถ่ายในโหมดแขก โปรแกรมจะลบสีเขียวแล้วใส่ภาพฉากหลังที่เลือกให้ทุกรูป (รูปที่เก็บเป็นรูปที่เปลี่ยนฉากแล้ว) แสงเรียบ ไม่มีเงาบนฉาก และแขกไม่ใส่เสื้อสีเขียว จะได้ผลดีที่สุด' : 'Hang a green cloth or screen behind guests. In guest mode the green is removed and your background is put in for every photo (the saved photo is the swapped one). Even light, no shadows on the screen and no green clothes work best.'}</small>
+          <label className="template-field">{th ? 'ภาพฉากหลัง (JPEG / PNG)' : 'Background picture (JPEG / PNG)'}<input type="file" accept="image/jpeg,image/png" onChange={event => { void uploadGreenBackground(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label>
+          {template.greenScreen && <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="green-screen-preview" src={template.greenScreen.background} alt={th ? 'ภาพฉากหลังที่เลือก' : 'Chosen background'} />
+            <label className="template-field">{th ? `ความแรงในการลบสีเขียว (${template.greenScreen.tolerance})` : `Green removal strength (${template.greenScreen.tolerance})`}<input type="range" min={GREEN_TOLERANCE_MIN} max={GREEN_TOLERANCE_MAX} value={template.greenScreen.tolerance} onChange={event => { const tolerance = Number(event.target.value); setTemplate(current => current.greenScreen ? { ...current, greenScreen: { ...current.greenScreen, tolerance } } : current); }} /></label>
+            <button type="button" className="text-link" onClick={() => setTemplate(current => ({ ...current, greenScreen: undefined }))}>{th ? 'ปิดกรีนสกรีน' : 'Turn off green screen'}</button>
+          </>}
+        </fieldset>
         <TextLayersEditor onMessage={onMessage} title={th ? 'ข้อความบนภาพถ่าย' : 'Photo text layers'} layers={template.textLayers ?? []} th={th} onChange={layers => update('textLayers', layers)} />
         <ImageLayersEditor title={th ? 'สติกเกอร์ภาพถ่าย' : 'Photo stickers'} layers={template.imageLayers ?? []} th={th} onUpload={file => uploadSticker(file, 'photo-image')} onChange={layers => update('imageLayers', layers)} />
         </details>
