@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus } from '../shared/contract';
+import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus } from '../shared/contract';
 
 export function GuestGallerySettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {
   const [info, setInfo] = useState<GalleryInfo | null>(null);
@@ -62,6 +62,28 @@ export function PhoneCameraSettings({ th, storageReady, onMessage }: { th: boole
     finally { setBusy(false); }
   }
   return <section className="storage-settings"><div><strong>{th ? 'ใช้มือถือเป็นกล้อง' : 'Phone as camera'}</strong><p>{th ? 'ให้มือถือเครื่องไหนก็ได้ (iPhone / Android) สแกน QR แล้วถ่ายรูปส่งเข้าแอปทันที ต้องเชื่อม Wi‑Fi เดียวกับคอมพิวเตอร์เครื่องนี้ ไม่ต้องใช้อินเทอร์เน็ต และไม่ต้องลงแอปในมือถือ' : 'Any phone (iPhone / Android) scans the QR code and sends photos straight in. It must be on the same Wi‑Fi as this computer. No internet and no phone app needed.'}</p>{phone.enabled && qr && <img src={qr} alt={th ? 'QR สำหรับเปิดกล้องมือถือ' : 'QR code to open the phone camera'} width={180} height={180} style={{ background: '#fff', borderRadius: 8, margin: '8px 0' }} />}{phone.enabled && phone.url && <small style={{ wordBreak: 'break-all' }}>{phone.url}</small>}{phone.enabled && <small>{th ? `รับรูปจากมือถือแล้ว ${phone.receivedCount} ภาพ · QR นี้ใช้ได้จนกว่าจะหยุดหรือปิดแอป อย่าแชร์ให้คนนอก` : `${phone.receivedCount} photo(s) received · this QR works until you stop or quit; do not share it outside the venue`}</small>}{phone.lastError && <small className="storage-warning">{phone.lastError}</small>}{phone.enabled && <small>{th ? 'ถ้า Windows ถามเรื่อง Firewall ให้กดอนุญาตสำหรับเครือข่ายส่วนตัว' : 'If Windows asks about the firewall, allow private networks.'}</small>}</div><button className="camera-secondary" onClick={() => void toggle()} disabled={busy || (!storageReady && !phone.enabled)}>{busy ? (th ? 'กำลังตั้งค่า…' : 'Working…') : phone.enabled ? (th ? 'หยุด' : 'Stop') : (th ? 'เปิดโหมดมือถือเป็นกล้อง' : 'Start phone camera')}</button></section>;
+}
+
+export function FtpReceiverSettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {
+  const [ftp, setFtp] = useState<FtpReceiverStatus>({ enabled: false, port: null, user: 'koko', password: '', host: null, receivedCount: 0, lastError: null });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void window.koko.getFtpReceiverStatus().then(setFtp).catch(() => undefined); }, []);
+  useEffect(() => {
+    if (!ftp.enabled) return;
+    const timer = window.setInterval(() => { void window.koko.getFtpReceiverStatus().then(setFtp).catch(() => undefined); }, 2000);
+    return () => window.clearInterval(timer);
+  }, [ftp.enabled]);
+  async function toggle() {
+    setBusy(true);
+    try { setFtp(ftp.enabled ? await window.koko.stopFtpReceiver() : await window.koko.startFtpReceiver()); }
+    catch (error) { onMessage(error instanceof Error ? error.message : (th ? 'เปิดตัวรับรูปทาง FTP ไม่สำเร็จ' : 'Could not start the FTP receiver.')); }
+    finally { setBusy(false); }
+  }
+  return <section className="storage-settings"><div><strong>{th ? 'รับรูปจากกล้องทาง FTP' : 'Receive photos by FTP'}</strong><p>{th ? 'ให้กล้อง (Canon / Nikon / Sony ที่มี FTP หรือ Wi‑Fi) หรือโปรแกรมของช่างภาพส่งรูป JPEG เข้ามาที่คอมพิวเตอร์เครื่องนี้ผ่านเครือข่ายเดียวกัน แล้วรูปจะเข้าอัลบั้มทันที ไม่ต้องใช้อินเทอร์เน็ต' : 'Let a camera (Canon / Nikon / Sony with FTP or Wi‑Fi) or a photographer tool send JPEG photos to this computer over the same network. They join the album straight away. No internet needed.'}</p>
+    {ftp.enabled && ftp.host && ftp.port && <small style={{ display: 'block', userSelect: 'all' }}>{th ? 'ตั้งค่าในกล้อง' : 'Camera settings'}: {th ? 'เซิร์ฟเวอร์' : 'Server'} <b>{ftp.host}</b> · {th ? 'พอร์ต' : 'Port'} <b>{ftp.port}</b> · {th ? 'ผู้ใช้' : 'User'} <b>{ftp.user}</b> · {th ? 'รหัสผ่าน' : 'Password'} <b>{ftp.password}</b> · {th ? 'โหมด Passive' : 'Passive mode'}</small>}
+    {ftp.enabled && !ftp.host && <small className="storage-warning">{th ? 'ไม่พบที่อยู่เครือข่าย ต่อ Wi‑Fi หรือสาย LAN เดียวกับกล้อง' : 'No network address found. Join the same Wi‑Fi or LAN as the camera.'}</small>}
+    {ftp.enabled && <small>{th ? `รับรูปแล้ว ${ftp.receivedCount} ภาพ · รับเฉพาะไฟล์ JPEG (RAW จะถูกปฏิเสธ) · อย่าบอกรหัสผ่านคนนอก · ถ้า Windows ถามเรื่อง Firewall ให้กดอนุญาตสำหรับเครือข่ายส่วนตัว` : `${ftp.receivedCount} photo(s) received · JPEG only (RAW is refused) · keep the password private · if Windows asks about the firewall, allow private networks`}</small>}
+    {ftp.lastError && <small className="storage-warning">{ftp.lastError}</small>}</div><button className="camera-secondary" onClick={() => void toggle()} disabled={busy || (!storageReady && !ftp.enabled)}>{busy ? (th ? 'กำลังตั้งค่า…' : 'Working…') : ftp.enabled ? (th ? 'หยุด' : 'Stop') : (th ? 'เปิดตัวรับรูป FTP' : 'Start FTP receiver')}</button></section>;
 }
 
 export function CameraUsbSettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {

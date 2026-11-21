@@ -29,6 +29,7 @@ import { recoverStudioCloudSessions } from './services/studio-cloud-recovery';
 import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
 import { PhoneCameraServer, lanAddress } from './services/phone-camera-server';
+import { FtpReceiver, newFtpPassword } from './services/ftp-receiver';
 import { GalleryTokenStore } from './services/gallery-token-store';
 import { GuestGalleryServer } from './services/guest-gallery-server';
 import { KokoMemoryConnectionStore } from './services/koko-memory-connection-store';
@@ -182,6 +183,21 @@ const phoneCamera = new PhoneCameraServer(async bytes => {
   const photo = await cameraJpegImporter(storageRoot)(bytes, createHash('sha256').update(bytes).digest('hex'));
   onCameraPhotoImported('phone.jpg', photo);
 });
+// FTP receiver: a camera or Lightroom FTP tool on the venue network sends JPEGs straight in. The password is created once and kept in the app data folder.
+const ftpConfigFile = () => path.join(dataDir(), 'ftp-receiver.json');
+function ftpPassword() {
+  try { const saved = (JSON.parse(readFileSync(ftpConfigFile(), 'utf8')) as { password?: unknown }).password; if (typeof saved === 'string' && /^[0-9a-f]{12}$/.test(saved)) return saved; } catch { /* first use */ }
+  const password = newFtpPassword();
+  mkdirSync(dataDir(), { recursive: true });
+  writeFileSync(ftpConfigFile(), JSON.stringify({ version: 1, password }), { encoding: 'utf8', mode: 0o600 });
+  return password;
+}
+const ftpReceiver = new FtpReceiver(async bytes => {
+  const storageRoot = configuredPhotoRoot();
+  if (!storageRoot) throw new Error('Choose the local photo storage folder first.');
+  const photo = await cameraJpegImporter(storageRoot)(bytes, createHash('sha256').update(bytes).digest('hex'));
+  onCameraPhotoImported('ftp.jpg', photo);
+}, '');
 let cameraFolderConfig: { folderPath: string | null; enabled: boolean } = { folderPath: null, enabled: false };
 let cameraFolderRestoreError: string | null = null;
 let eventStore: EventStore | null = null;
@@ -1066,6 +1082,14 @@ app.on('ready', () => {
       return { ok: response.ok && (await response.text()).trim() === 'ok', status: response.status };
     } catch (error) { const code = error instanceof Error ? (error.cause as { code?: unknown } | undefined)?.code : undefined; return { ok: false, reason: typeof code === 'string' ? code : error instanceof Error ? error.message.slice(0, 160) : 'unreachable' }; }
   });
+  ipcMain.handle('koko:ftp-receiver-status', event => { trusted(event); return ftpReceiver.status(lanAddress()); });
+  ipcMain.handle('koko:ftp-receiver-start', async event => {
+    trusted(event);
+    if (!configuredPhotoRoot()) throw new Error('Choose the local photo storage folder first.');
+    ftpReceiver.setPassword(ftpPassword());
+    return ftpReceiver.start([21, 2121, 0], '0.0.0.0', lanAddress());
+  });
+  ipcMain.handle('koko:ftp-receiver-stop', async event => { trusted(event); return ftpReceiver.stop(); });
   ipcMain.handle('koko:phone-camera-status', event => { trusted(event); return phoneCamera.status(); });
   ipcMain.handle('koko:phone-camera-start', async event => {
     trusted(event);
@@ -1701,7 +1725,7 @@ app.on('ready', () => {
   setInterval(() => { void recoverStudioCloudPending(); }, 60_000);
   setInterval(() => { void drainKokoMemoryQueue().catch(error => log('kokomemory-queue-drain-failed', error)); }, 15_000);
 });
-app.on('before-quit', () => { cameraFolderWatcher?.stop(); stopCameraUsb(); void phoneCamera.stop(); void guestGallery.stop(); });
+app.on('before-quit', () => { cameraFolderWatcher?.stop(); stopCameraUsb(); void phoneCamera.stop(); void ftpReceiver.stop(); void guestGallery.stop(); });
 app.on('window-all-closed', () => app.quit());
 process.on('uncaughtException', error => { lastError = 'An application error occurred'; log('uncaught-exception', error); });
 process.on('unhandledRejection', reason => { log('unhandled-rejection', reason); });

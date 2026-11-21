@@ -16,7 +16,7 @@ import { CaptureSessionsPage } from './sessions';
 import { CameraPanel } from './camera-panel';
 import { GuestDisplay } from './guest-display';
 import { cameraReadinessText, ReadinessItem, ReadinessChecklist, GuestPreviewPage } from './dashboard-parts';
-import { GuestGallerySettings, PhoneCameraSettings, CameraUsbSettings, CameraFolderWatchSettings, KokoMemorySettings, ReportProblem, GuestExitPinSettings } from './settings-sections';
+import { GuestGallerySettings, PhoneCameraSettings, FtpReceiverSettings, CameraUsbSettings, CameraFolderWatchSettings, KokoMemorySettings, ReportProblem, GuestExitPinSettings } from './settings-sections';
 import { ReceiptSettingsBlock } from './receipt';
 import { BoothStatusCard } from './booth-status';
 
@@ -447,6 +447,7 @@ function App() {
           <GuestExitPinSettings th={th} configured={status?.guestExitPinConfigured ?? false} onConfigured={value => setStatus(old => old && { ...old, guestExitPinConfigured: value })} onMessage={setMessage} />
           <GuestGallerySettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <PhoneCameraSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
+          <FtpReceiverSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <CameraUsbSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <CameraFolderWatchSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <ReceiptSettingsBlock th={th} event={eventData.events.find(item => item.id === eventData.activeEventId) ?? null} />

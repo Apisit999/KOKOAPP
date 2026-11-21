@@ -15,6 +15,7 @@ export type PhotoCloudProgress = { sessionId: string; completed: number; total: 
 export type GalleryConfig = { enabled: boolean; port: number; publicBaseUrl: string | null; ttlDays: number };
 export type GalleryInfo = { config: GalleryConfig; server: { enabled: boolean; port: number | null; lastError: string | null; servedPhotos: number; servedPages: number }; lanUrl: string | null };
 export type GalleryCheck = { ok: boolean; status?: number; reason?: string };
+export type FtpReceiverStatus = { enabled: boolean; port: number | null; user: string; password: string; host: string | null; receivedCount: number; lastError: string | null };
 export type PhoneCameraStatus = { enabled: boolean; url: string | null; receivedCount: number; lastError: string | null };
 export type CameraUsbStatus = { enabled: boolean; camera: string | null; state: 'off' | 'searching' | 'ready' | 'busy' | 'error'; importedCount: number; lastError: string | null };
 export type CameraFolderWatchStatus = { enabled: boolean; folderPath: string | null; importedCount: number; lastError: string | null };
@@ -85,6 +86,9 @@ export type Bridge = {
   getGalleryStatus(): Promise<GalleryInfo>;
   configureGallery(settings: { enabled: boolean; publicBaseUrl?: string | null; ttlDays?: number }): Promise<GalleryInfo>;
   checkGalleryPublicAddress(): Promise<GalleryCheck>;
+  getFtpReceiverStatus(): Promise<FtpReceiverStatus>;
+  startFtpReceiver(): Promise<FtpReceiverStatus>;
+  stopFtpReceiver(): Promise<FtpReceiverStatus>;
   getPhoneCameraStatus(): Promise<PhoneCameraStatus>;
   startPhoneCamera(): Promise<PhoneCameraStatus>;
   stopPhoneCamera(): Promise<PhoneCameraStatus>;

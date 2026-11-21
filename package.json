@@ -42,6 +42,7 @@
     "test:frame-import": "node --test tests/frame-import.test.cjs",
     "test:template-size": "node --test tests/template-size.test.cjs",
     "test:slideshow": "node --test tests/slideshow.test.cjs",
+    "test:ftp": "node --test tests/ftp-receiver.test.cjs tests/guest-gallery.test.cjs",
     "test:font-store": "node --test tests/font-store.test.cjs",
     "test:error-text": "node --test tests/error-text.test.cjs",
     "test:event-summary": "node --test tests/event-summary.test.cjs",
