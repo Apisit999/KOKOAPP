@@ -140,6 +140,8 @@ export type Bridge = {
   createEvent(value: { name: string; date: string | null; notes: string; receiptMessage?: string }): Promise<PhotoboothEvent>;
   updateEvent(id: string, value: { name: string; date: string | null; notes: string; receiptMessage?: string }): Promise<PhotoboothEvent>;
   deleteEvent(id: string): Promise<boolean>;
+  listCloudAlbums(): Promise<{ clientEventId: string; name: string; date: string | null; photoCount: number; createdAt: string }[]>;
+  useCloudAlbum(clientEventId: string): Promise<PhotoboothEvent | null>;
   setActiveEvent(id: string | null): Promise<PhotoboothEvent | null>;
   /**
    * Deletes a whole capture round after a confirmation window: cancels its guest link, moves its photos and videos to the system

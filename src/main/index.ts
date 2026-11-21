@@ -1261,6 +1261,16 @@ app.on('ready', () => {
   });
   ipcMain.handle('koko:fonts-read', (event, id: unknown) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid font ID'); return fonts().read(id); });
   ipcMain.handle('koko:fonts-delete', (event, id: unknown) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid font ID'); return fonts().remove(id); });
+  ipcMain.handle('koko:cloud-albums-list', async event => { trusted(event); return studioCloud().listAlbums(); });
+  ipcMain.handle('koko:cloud-album-use', async (event, clientEventId: unknown) => {
+    trusted(event);
+    if (typeof clientEventId !== 'string') throw new Error('Invalid album ID');
+    // Re-read from the server so the name and date come from the account, not from the window.
+    const album = (await studioCloud().listAlbums()).find(item => item.clientEventId === clientEventId.toLowerCase());
+    if (!album) throw new Error('This album is no longer in your account');
+    const local = events().adopt(album.clientEventId, { name: album.name, date: album.date });
+    return events().setActive(local.id);
+  });
   ipcMain.handle('koko:events-set-active', (event, id: unknown) => { trusted(event); return events().setActive(id); });
   ipcMain.handle('koko:events-delete', (event, id: unknown) => {
     trusted(event);

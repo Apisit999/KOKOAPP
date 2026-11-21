@@ -55,6 +55,21 @@ export class EventStore {
     this.write({ ...document, events: [event, ...document.events] });
     return { ...event };
   }
+  /**
+   * Uses an album made on the web (or on another booth) as a local event. Its id is the album's id, so uploads from this
+   * booth land in that same cloud album. An event that already exists is returned unchanged.
+   */
+  adopt(id: string, input: unknown): PhotoboothEvent {
+    if (!EVENT_ID.test(id)) throw new Error('Invalid album ID');
+    const existing = this.get(id);
+    if (existing) return existing;
+    const values = this.validateInput(input);
+    const at = new Date().toISOString();
+    const event: PhotoboothEvent = { id: id.toLowerCase(), ...values, createdAt: at, updatedAt: at };
+    const document = this.read();
+    this.write({ ...document, events: [event, ...document.events] });
+    return { ...event };
+  }
   update(id: string, input: unknown): PhotoboothEvent {
     if (!EVENT_ID.test(id)) throw new Error('Invalid event ID');
     const values = this.validateInput(input);

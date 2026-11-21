@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+export type StudioAlbum = { clientEventId: string; name: string; date: string | null; photoCount: number; createdAt: string };
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -201,6 +202,17 @@ export class StudioCloudClient {
     if (!saved?.token || saved.registered) return;
     const shares = { ...current.shares }; delete shares[sessionId];
     this.write({ ...current, shares, cloudReady: false });
+  }
+
+  /** Albums of the linked account (made on the web or by another booth) that this booth can shoot into. */
+  async listAlbums(): Promise<StudioAlbum[]> {
+    const result = await this.send('/v1/desktop/cloud/albums', {});
+    if (!isObject(result) || !Array.isArray(result.albums)) throw new StudioCloudError('bad_response', false);
+    return result.albums.filter((item): item is StudioAlbum => isObject(item) && typeof item.clientEventId === 'string' && UUID.test(item.clientEventId)
+      && typeof item.name === 'string' && item.name.length > 0 && item.name.length <= 80
+      && (item.date === null || (typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)))
+      && Number.isSafeInteger(item.photoCount) && typeof item.createdAt === 'string')
+      .map(item => ({ clientEventId: item.clientEventId.toLowerCase(), name: item.name, date: item.date, photoCount: item.photoCount, createdAt: item.createdAt }));
   }
 
   private async send(route: string, payload: Record<string, unknown>) {
