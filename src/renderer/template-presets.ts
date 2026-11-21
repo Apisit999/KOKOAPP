@@ -3,6 +3,14 @@
 
 import type { TemplateCount, TemplateSizeId } from '../shared/template-size.ts';
 
+/** True for backgrounds where dark text reads better (any colour, not only the presets). Unknown values count as dark. */
+export function isLightBackground(color: string): boolean {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return false;
+  const hex = m[1].length === 3 ? m[1].split("").map(c => c + c).join("") : m[1];
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;
+}
 export const PRESET_BACKGROUNDS = ['#171714', '#f4f0e6', '#e9c9c3', '#c7d0bd'] as const;
 
 export type TemplatePreset = {

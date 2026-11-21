@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { TEMPLATE_PRESETS, PRESET_BACKGROUNDS, applyTemplatePreset } = require('../src/renderer/template-presets.ts');
+const { TEMPLATE_PRESETS, PRESET_BACKGROUNDS, applyTemplatePreset, isLightBackground } = require('../src/renderer/template-presets.ts');
 const { countAllowed, isTemplateSize } = require('../src/shared/template-size.ts');
 
 test('every preset is valid for the template editor', () => {
@@ -52,4 +52,12 @@ test('applying a preset does not modify the draft it was given', () => {
   const copy = JSON.parse(JSON.stringify(draft));
   applyTemplatePreset(draft, byId('corporate'), 'en');
   assert.deepEqual(draft, copy);
+});
+
+test('text colour follows how light the background really is, not just the preset list', () => {
+  // Same answer as before for every preset.
+  assert.deepEqual(PRESET_BACKGROUNDS.map(isLightBackground), [false, true, true, true]);
+  for (const light of ['#ffffff', '#fff', '#FAFAF9', '#d6b36a', '#f0e68c']) assert.equal(isLightBackground(light), true, light);
+  for (const dark of ['#000000', '#1d1a2f', '#2f5f9a', '#7a6cc0', '#9a3d55']) assert.equal(isLightBackground(dark), false, dark);
+  for (const odd of ['', 'red', 'url(x)', '#12345']) assert.equal(isLightBackground(odd), false, odd);
 });

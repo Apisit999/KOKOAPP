@@ -7,7 +7,7 @@ import { detectOpenings, posterize, SUPPORTED_OPENING_COUNTS } from './frame-imp
 import { filterCss, isPhotoFilter, PHOTO_FILTERS, type PhotoFilterId } from '../shared/photo-filter';
 import { allowedCounts, bestSizeFor, canvasSize, countAfterSizeChange, countAllowed, isTemplateSize, sizeInfo, TEMPLATE_SIZES, type TemplateCount, type TemplateSizeId } from '../shared/template-size';
 import { addFontFromBytes, base64ToBytes, bytesToBase64, ensureFonts, fontStack, importFontFiles, refreshFonts, removeFont, useFonts } from './fonts';
-import { TEMPLATE_PRESETS, applyTemplatePreset } from './template-presets';
+import { TEMPLATE_PRESETS, applyTemplatePreset, isLightBackground } from './template-presets';
 
 type Template = {
   id: string;
@@ -145,7 +145,7 @@ export async function drawComposition(canvas: HTMLCanvasElement, photos: PhotoRe
   if (!context) throw new Error('Canvas is unavailable');
   context.fillStyle = template.background;
   context.fillRect(0, 0, width, height);
-  const light = ['#f4f0e6', '#e9c9c3', '#c7d0bd'].includes(template.background);
+  const light = isLightBackground(template.background);
   const ink = light ? '#30291f' : '#f4f0e6';
   const slots = template.slots?.length === template.count ? template.slots : defaultPhotoSlots(template.count, template.title, template.logo, template.footer, template.showDate, template.size);
 
