@@ -80,6 +80,22 @@ export async function syncTemplatesMirror(): Promise<boolean> {
   } catch { return false; }
 }
 
+/** The saved templates as the tablet chooser shows them, plus which one is active for guests. */
+export function publishTabletFrames() {
+  try {
+    const active = localStorage.getItem(ACTIVE_TEMPLATE_KEY);
+    const frames = loadTemplates().map(item => ({ id: item.id, name: item.name, count: item.count, title: item.title, background: item.background, frame: item.frame, video: item.mediaMode === 'video' }));
+    void window.koko.publishTabletFrames(frames, active).catch(() => undefined);
+  } catch { /* The chooser just shows the last list. */ }
+}
+/** A guest tapped a frame on the tablet: make it the guest template, like "use for guests" on the templates page. */
+export function chooseGuestTemplateById(id: string): GuestTemplate | null {
+  const template = loadTemplates().find(item => item.id === id);
+  if (!template) return null;
+  try { localStorage.setItem(ACTIVE_TEMPLATE_KEY, id); } catch { return null; }
+  return template;
+}
+
 export function loadGuestTemplate(): GuestTemplate | null {
   try {
     const id = localStorage.getItem(ACTIVE_TEMPLATE_KEY);
@@ -284,7 +300,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
       onMessage(th ? 'เทมเพลตรวมใหญ่เกินไป กรุณาลดขนาดไฟล์กรอบหรือลบเทมเพลตที่ไม่ใช้' : 'Templates use too much local storage. Reduce frame image sizes or remove unused templates.');
       return false;
     }
-    try { localStorage.setItem(TEMPLATE_KEY, serialized); setSaved(next); void window.koko.saveTemplatesMirror(serialized).catch(() => undefined); return true; }
+    try { localStorage.setItem(TEMPLATE_KEY, serialized); setSaved(next); void window.koko.saveTemplatesMirror(serialized).catch(() => undefined); publishTabletFrames(); return true; }
     catch { onMessage(th ? 'บันทึกเทมเพลตไม่สำเร็จ พื้นที่จัดเก็บในเครื่องอาจเต็ม' : 'Could not save template. Local app storage may be full.'); return false; }
   }
   async function exportTemplates() {
@@ -345,6 +361,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
       localStorage.setItem(ACTIVE_TEMPLATE_KEY, item.id);
       setActiveTemplateId(item.id);
       onUseTemplate?.(item);
+      publishTabletFrames();
       onMessage(th ? `ตั้ง “${item.name}” สำหรับรอบถ่ายแล้ว` : `“${item.name}” is set for guest sessions.`);
     } catch { onMessage(th ? 'บันทึกเทมเพลตสำหรับรอบถ่ายไม่สำเร็จ' : 'Could not set the guest template.'); }
   }

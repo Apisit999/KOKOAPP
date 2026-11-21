@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus } from '../shared/contract';
+import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus, TabletFrameStatus } from '../shared/contract';
 
 export function GuestGallerySettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {
   const [info, setInfo] = useState<GalleryInfo | null>(null);
@@ -62,6 +62,31 @@ export function PhoneCameraSettings({ th, storageReady, onMessage }: { th: boole
     finally { setBusy(false); }
   }
   return <section className="storage-settings"><div><strong>{th ? 'ใช้มือถือเป็นกล้อง' : 'Phone as camera'}</strong><p>{th ? 'ให้มือถือเครื่องไหนก็ได้ (iPhone / Android) สแกน QR แล้วถ่ายรูปส่งเข้าแอปทันที ต้องเชื่อม Wi‑Fi เดียวกับคอมพิวเตอร์เครื่องนี้ ไม่ต้องใช้อินเทอร์เน็ต และไม่ต้องลงแอปในมือถือ' : 'Any phone (iPhone / Android) scans the QR code and sends photos straight in. It must be on the same Wi‑Fi as this computer. No internet and no phone app needed.'}</p>{phone.enabled && qr && <img src={qr} alt={th ? 'QR สำหรับเปิดกล้องมือถือ' : 'QR code to open the phone camera'} width={180} height={180} style={{ background: '#fff', borderRadius: 8, margin: '8px 0' }} />}{phone.enabled && phone.url && <small style={{ wordBreak: 'break-all' }}>{phone.url}</small>}{phone.enabled && <small>{th ? `รับรูปจากมือถือแล้ว ${phone.receivedCount} ภาพ · QR นี้ใช้ได้จนกว่าจะหยุดหรือปิดแอป อย่าแชร์ให้คนนอก` : `${phone.receivedCount} photo(s) received · this QR works until you stop or quit; do not share it outside the venue`}</small>}{phone.lastError && <small className="storage-warning">{phone.lastError}</small>}{phone.enabled && <small>{th ? 'ถ้า Windows ถามเรื่อง Firewall ให้กดอนุญาตสำหรับเครือข่ายส่วนตัว' : 'If Windows asks about the firewall, allow private networks.'}</small>}</div><button className="camera-secondary" onClick={() => void toggle()} disabled={busy || (!storageReady && !phone.enabled)}>{busy ? (th ? 'กำลังตั้งค่า…' : 'Working…') : phone.enabled ? (th ? 'หยุด' : 'Stop') : (th ? 'เปิดโหมดมือถือเป็นกล้อง' : 'Start phone camera')}</button></section>;
+}
+
+export function TabletFrameSettings({ th, onMessage }: { th: boolean; onMessage: (value: string) => void }) {
+  const [tablet, setTablet] = useState<TabletFrameStatus>({ enabled: false, url: null, chosenCount: 0, lastError: null });
+  const [qr, setQr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void window.koko.getTabletFrameStatus().then(setTablet).catch(() => undefined); }, []);
+  useEffect(() => {
+    if (!tablet.enabled) return;
+    const timer = window.setInterval(() => { void window.koko.getTabletFrameStatus().then(setTablet).catch(() => undefined); }, 2000);
+    return () => window.clearInterval(timer);
+  }, [tablet.enabled]);
+  useEffect(() => {
+    let current = true;
+    if (!tablet.url) { setQr(''); return; }
+    void QRCode.toDataURL(tablet.url, { errorCorrectionLevel: 'M', margin: 2, width: 220 }).then(value => { if (current) setQr(value); }).catch(() => { if (current) setQr(''); });
+    return () => { current = false; };
+  }, [tablet.url]);
+  async function toggle() {
+    setBusy(true);
+    try { setTablet(tablet.enabled ? await window.koko.stopTabletFrames() : await window.koko.startTabletFrames()); }
+    catch (error) { onMessage(error instanceof Error ? error.message : (th ? 'เปิดหน้าเลือกกรอบบน iPad ไม่สำเร็จ' : 'Could not start the tablet frame chooser.')); }
+    finally { setBusy(false); }
+  }
+  return <section className="storage-settings"><div><strong>{th ? 'iPad ให้แขกเลือกกรอบภาพ' : 'iPad frame chooser'}</strong><p>{th ? 'เปิดหน้าเว็บบน iPad หรือแท็บเล็ตที่วางข้างตู้ (สแกน QR นี้ด้วยเครื่องนั้น) แขกแตะกรอบที่ชอบ ตู้จะเปลี่ยนไปใช้กรอบนั้นในรอบถัดไป ต้องเชื่อม Wi‑Fi เดียวกับคอมพิวเตอร์เครื่องนี้ ไม่ต้องใช้อินเทอร์เน็ต' : 'Open this page on an iPad or tablet next to the booth (scan the QR on that device). Guests tap a frame and the booth uses it for the next round. Same Wi‑Fi as this computer; no internet needed.'}</p>{tablet.enabled && qr && <img src={qr} alt={th ? 'QR สำหรับเปิดหน้าเลือกกรอบ' : 'QR code to open the frame chooser'} width={180} height={180} style={{ background: '#fff', borderRadius: 8, margin: '8px 0' }} />}{tablet.enabled && tablet.url && <small style={{ wordBreak: 'break-all' }}>{tablet.url}</small>}{tablet.enabled && <small>{th ? `แขกเลือกกรอบแล้ว ${tablet.chosenCount} ครั้ง · QR นี้ใช้ได้จนกว่าจะหยุดหรือปิดแอป อย่าแชร์ให้คนนอก · ถ้าเปลี่ยนกรอบระหว่างรอบถ่าย จะมีผลกับรอบถัดไป` : `${tablet.chosenCount} choice(s) so far · this QR works until you stop or quit; do not share it outside the venue · a change during a round applies to the next one`}</small>}{tablet.lastError && <small className="storage-warning">{tablet.lastError}</small>}</div><button className="camera-secondary" onClick={() => void toggle()} disabled={busy}>{busy ? (th ? 'กำลังตั้งค่า…' : 'Working…') : tablet.enabled ? (th ? 'หยุด' : 'Stop') : (th ? 'เปิดหน้าเลือกกรอบ' : 'Start frame chooser')}</button></section>;
 }
 
 export function FtpReceiverSettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {

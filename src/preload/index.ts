@@ -56,6 +56,15 @@ const bridge: Bridge = {
   getGalleryStatus: () => ipcRenderer.invoke('koko:gallery-status'),
   configureGallery: value => ipcRenderer.invoke('koko:gallery-configure', value),
   checkGalleryPublicAddress: () => ipcRenderer.invoke('koko:gallery-check'),
+  publishTabletFrames: (frames, activeId) => ipcRenderer.invoke('koko:tablet-frames-publish', frames, activeId),
+  getTabletFrameStatus: () => ipcRenderer.invoke('koko:tablet-frame-status'),
+  startTabletFrames: () => ipcRenderer.invoke('koko:tablet-frame-start'),
+  stopTabletFrames: () => ipcRenderer.invoke('koko:tablet-frame-stop'),
+  onTabletFrameChosen: listener => {
+    const handler = (_event: Electron.IpcRendererEvent, id: string) => listener(id);
+    ipcRenderer.on('koko:tablet-frame-chosen', handler);
+    return () => ipcRenderer.removeListener('koko:tablet-frame-chosen', handler);
+  },
   getFtpReceiverStatus: () => ipcRenderer.invoke('koko:ftp-receiver-status'),
   startFtpReceiver: () => ipcRenderer.invoke('koko:ftp-receiver-start'),
   stopFtpReceiver: () => ipcRenderer.invoke('koko:ftp-receiver-stop'),

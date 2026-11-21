@@ -30,6 +30,7 @@ import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
 import { PhoneCameraServer, lanAddress } from './services/phone-camera-server';
 import { FtpReceiver, newFtpPassword } from './services/ftp-receiver';
+import { TabletFrameServer, type FrameChoice } from './services/tablet-frame-server';
 import { GalleryTokenStore } from './services/gallery-token-store';
 import { GuestGalleryServer } from './services/guest-gallery-server';
 import { KokoMemoryConnectionStore } from './services/koko-memory-connection-store';
@@ -192,6 +193,19 @@ function ftpPassword() {
   writeFileSync(ftpConfigFile(), JSON.stringify({ version: 1, password }), { encoding: 'utf8', mode: 0o600 });
   return password;
 }
+// Tablet frame chooser: the window publishes its saved templates here; a guest's tap on the iPad is forwarded back to the window.
+let tabletFrames: FrameChoice[] = [];
+let tabletActiveId: string | null = null;
+const tabletFrameServer = new TabletFrameServer({
+  list: () => tabletFrames,
+  activeId: () => tabletActiveId,
+  choose: id => {
+    if (!tabletFrames.some(frame => frame.id === id)) return false;
+    tabletActiveId = id;
+    mainWindow?.webContents.send('koko:tablet-frame-chosen', id);
+    return true;
+  }
+});
 const ftpReceiver = new FtpReceiver(async bytes => {
   const storageRoot = configuredPhotoRoot();
   if (!storageRoot) throw new Error('Choose the local photo storage folder first.');
@@ -1082,6 +1096,15 @@ app.on('ready', () => {
       return { ok: response.ok && (await response.text()).trim() === 'ok', status: response.status };
     } catch (error) { const code = error instanceof Error ? (error.cause as { code?: unknown } | undefined)?.code : undefined; return { ok: false, reason: typeof code === 'string' ? code : error instanceof Error ? error.message.slice(0, 160) : 'unreachable' }; }
   });
+  ipcMain.handle('koko:tablet-frames-publish', (event, frames: unknown, activeId: unknown) => {
+    trusted(event);
+    if (!Array.isArray(frames) || frames.length > 100) throw new Error('Invalid frame list');
+    tabletFrames = frames.filter((item): item is FrameChoice => Boolean(item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && Number.isInteger(item.count) && typeof item.title === 'string' && typeof item.background === 'string' && typeof item.frame === 'string' && typeof item.video === 'boolean'));
+    tabletActiveId = typeof activeId === 'string' ? activeId : null;
+  });
+  ipcMain.handle('koko:tablet-frame-status', event => { trusted(event); return tabletFrameServer.status(); });
+  ipcMain.handle('koko:tablet-frame-start', async event => { trusted(event); return tabletFrameServer.start(); });
+  ipcMain.handle('koko:tablet-frame-stop', async event => { trusted(event); return tabletFrameServer.stop(); });
   ipcMain.handle('koko:ftp-receiver-status', event => { trusted(event); return ftpReceiver.status(lanAddress()); });
   ipcMain.handle('koko:ftp-receiver-start', async event => {
     trusted(event);
@@ -1725,7 +1748,7 @@ app.on('ready', () => {
   setInterval(() => { void recoverStudioCloudPending(); }, 60_000);
   setInterval(() => { void drainKokoMemoryQueue().catch(error => log('kokomemory-queue-drain-failed', error)); }, 15_000);
 });
-app.on('before-quit', () => { cameraFolderWatcher?.stop(); stopCameraUsb(); void phoneCamera.stop(); void ftpReceiver.stop(); void guestGallery.stop(); });
+app.on('before-quit', () => { cameraFolderWatcher?.stop(); stopCameraUsb(); void phoneCamera.stop(); void ftpReceiver.stop(); void tabletFrameServer.stop(); void guestGallery.stop(); });
 app.on('window-all-closed', () => app.quit());
 process.on('uncaughtException', error => { lastError = 'An application error occurred'; log('uncaught-exception', error); });
 process.on('unhandledRejection', reason => { log('unhandled-rejection', reason); });
