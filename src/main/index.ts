@@ -30,6 +30,7 @@ import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
 import { PhoneCameraServer, lanAddress } from './services/phone-camera-server';
 import { FtpReceiver, newFtpPassword } from './services/ftp-receiver';
+import { isGif } from '../shared/gif-encoder';
 import { TabletFrameServer, validPreview, type FrameChoice } from './services/tablet-frame-server';
 import { GalleryTokenStore } from './services/gallery-token-store';
 import { GuestGalleryServer } from './services/guest-gallery-server';
@@ -131,23 +132,37 @@ function writeGalleryConfig(config: GalleryConfig) {
 function galleryPhotoIds(session: { photoIds: string[]; compositionPhotoId?: string | null }) {
   return [...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...session.photoIds];
 }
+/** Animated GIF / Boomerang clips of a round: they are shown in the guest gallery next to the photos (WebM clips are not). */
+function galleryGifIds(session: { videoIds?: string[] }): string[] {
+  const root = configuredPhotoRoot();
+  if (!root || !session.videoIds?.length) return [];
+  const store = getVideoStore(root);
+  return session.videoIds.filter(id => { try { return store.getRecord(id)?.mimeType === 'image/gif'; } catch { return false; } });
+}
+/** Everything the gallery shows for a round, in order: photos first, then GIFs. */
+const galleryItemIds = (session: { photoIds: string[]; compositionPhotoId?: string | null; videoIds?: string[] }) => [...galleryPhotoIds(session), ...galleryGifIds(session)];
 const guestGallery = new GuestGalleryServer({
   resolve: token => {
     const hit = galleryTokens().resolve(token);
     if (!hit) return null;
     const session = captureSessions().get(hit.sessionId);
     if (!session || (session.status !== 'review' && session.status !== 'confirmed')) return null;
-    const ids = galleryPhotoIds(session);
+    const ids = galleryItemIds(session);
     if (!ids.length) return null;
-    return { title: (session.eventId ? events().get(session.eventId)?.name : null) ?? 'KOKO Photobooth', photoCount: ids.length, expiresAt: hit.expiresAt };
+    const photosOnly = galleryPhotoIds(session).length;
+    return { title: (session.eventId ? events().get(session.eventId)?.name : null) ?? 'KOKO Photobooth', photoCount: ids.length, ...(ids.length > photosOnly ? { gifFrom: photosOnly } : {}), expiresAt: hit.expiresAt };
   },
   readPhoto: (token, index) => {
     const hit = galleryTokens().resolve(token);
     const root = configuredPhotoRoot();
     const session = hit ? captureSessions().get(hit.sessionId) : null;
-    const id = session ? galleryPhotoIds(session)[index] : undefined;
+    const photoIds = session ? galleryPhotoIds(session) : [];
+    const id = session ? galleryItemIds(session)[index] : undefined;
     if (!root || !id) return null;
-    try { return { bytes: getPhotoStore(root).readPhoto(id).bytes }; } catch { return null; }
+    try {
+      if (photoIds.includes(id)) return { bytes: getPhotoStore(root).readPhoto(id).bytes };
+      return { bytes: getVideoStore(root).read(id).bytes, animated: true };
+    } catch { return null; }
   },
   render: (bytes, maxSide) => {
     const image = nativeImage.createFromBuffer(Buffer.from(bytes));
@@ -406,6 +421,7 @@ async function uploadCaptureSessionToCloud(sessionId: string) {
   for (const videoId of session.videoIds ?? []) {
     if (!shouldAutomaticallyUploadSession(captureSessions().get(sessionId))) return;
     const video = getVideoStore(root).read(videoId);
+    if (video.video.mimeType !== 'video/webm') continue; // the older album service takes WebM only
     await photoCloud().uploadVideoForSession(session.id, videoId, video.bytes);
   }
 }
@@ -1479,8 +1495,8 @@ app.on('ready', () => {
     if (cloudLicense && !cloudLicense.features.includes('cloud_sync')) {
       const localShare = localGalleryShare(session.id);
       if (localShare) {
-        const localCount = galleryPhotoIds(session).length;
-        return { shareUrl: localShare, boothHosted: true, uploadedCount: localCount, mediaCount: localCount + (session.videoIds ?? []).length, photoCount: session.photoIds.length, videoCount: (session.videoIds ?? []).length };
+        const localCount = galleryItemIds(session).length;
+        return { shareUrl: localShare, boothHosted: true, uploadedCount: localCount, mediaCount: localCount + (session.videoIds ?? []).length - galleryGifIds(session).length, photoCount: session.photoIds.length, videoCount: (session.videoIds ?? []).length };
       }
       return { shareUrl: null, uploadedCount: 0, mediaCount: 0, photoCount: session.photoIds.length, videoCount: (session.videoIds ?? []).length, cloudAvailable: false };
     }
@@ -1511,7 +1527,7 @@ app.on('ready', () => {
       sendProgress();
     }
     for (const videoId of videoIds) {
-      try { await photoCloud().uploadVideoForSession(session.id, videoId, getVideoStore(root).read(videoId).bytes); }
+      try { const clip = getVideoStore(root).read(videoId); if (clip.video.mimeType === 'video/webm') await photoCloud().uploadVideoForSession(session.id, videoId, clip.bytes); }
       catch (error) { log('video-cloud-retry-failed', error, { sessionId: session.id, videoId }); }
       completed++;
       sendProgress();
@@ -1626,11 +1642,11 @@ app.on('ready', () => {
     const { eventId, sessionId } = grant;
     try {
       if (eventId && !events().get(eventId)) throw new Error('The selected event no longer exists. Start a new session.');
-      if (!(value instanceof Uint8Array) || value.byteLength < 4 || value.byteLength > 100 * 1024 * 1024
-        || value[0] !== 0x1a || value[1] !== 0x45 || value[2] !== 0xdf || value[3] !== 0xa3) throw new Error('Invalid WebM clip');
+      const webm = value instanceof Uint8Array && value[0] === 0x1a && value[1] === 0x45 && value[2] === 0xdf && value[3] === 0xa3;
+      if (!(value instanceof Uint8Array) || value.byteLength < 4 || value.byteLength > 100 * 1024 * 1024 || !(webm || isGif(value))) throw new Error('Invalid WebM or GIF clip');
       const root = configuredPhotoRoot();
       if (!root) throw new Error('Choose a photo storage folder first');
-      const video = await getVideoStore(root).saveWebm(value, width as number, height as number, durationMs as number, eventId);
+      const video = await getVideoStore(root).saveClip(value, width as number, height as number, durationMs as number, eventId);
       captureSessions().addVideo(sessionId, video.id);
       const cloudUploaded = photoCloud().getUploadedVideoIds(sessionId).includes(video.id);
       void uploadCaptureSessionToCloud(sessionId).catch(error => log('video-cloud-upload-failed', error, { videoId: video.id, sessionId }));
@@ -1661,8 +1677,9 @@ app.on('ready', () => {
     const root = configuredPhotoRoot();
     if (!root) throw new Error('Video storage is not configured');
     const result = getVideoStore(root).read(id);
-    const choice = await dialog.showSaveDialog(mainWindow, { title: 'Export video', defaultPath: result.video.fileName,
-      buttonLabel: 'Export video', filters: [{ name: 'WebM video', extensions: ['webm'] }] });
+    const gif = result.video.mimeType === 'image/gif';
+    const choice = await dialog.showSaveDialog(mainWindow, { title: gif ? 'Export GIF' : 'Export video', defaultPath: result.video.fileName,
+      buttonLabel: gif ? 'Export GIF' : 'Export video', filters: [gif ? { name: 'Animated GIF', extensions: ['gif'] } : { name: 'WebM video', extensions: ['webm'] }] });
     if (choice.canceled || !choice.filePath) return false;
     const temporaryPath = `${choice.filePath}.${randomUUID()}.tmp`;
     try {

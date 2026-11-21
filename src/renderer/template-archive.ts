@@ -7,7 +7,7 @@ import { MAX_STICKER_LAYERS, validImageLayer, validTextLayer } from './template-
 export type PortableTemplate = {
   id: string; name: string; count: TemplateCount; size?: TemplateSizeId; title: string; footer: string; fontId?: string;
   background: string; frame: string; showDate: boolean; logo: string; overlay: string;
-  videoOverlay: string; slots?: PhotoSlot[]; videoFrame?: PhotoSlot; videoAspect?: number; mediaMode?: 'photo' | 'video'; videoSeconds?: number; filter?: PhotoFilterId;
+  videoOverlay: string; slots?: PhotoSlot[]; videoFrame?: PhotoSlot; videoAspect?: number; mediaMode?: 'photo' | 'video'; videoFormat?: 'gif' | 'boomerang'; videoSeconds?: number; filter?: PhotoFilterId;
   textLayers?: CaptureTextLayer[]; videoTextLayers?: CaptureTextLayer[];
   imageLayers?: CaptureImageLayer[]; videoImageLayers?: CaptureImageLayer[];
 };

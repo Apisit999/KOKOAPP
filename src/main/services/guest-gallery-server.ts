@@ -1,8 +1,10 @@
 import http from 'node:http';
 import { buildZip } from './zip-store.ts';
 
-export type GalleryPhoto = { bytes: Uint8Array };
-export type GalleryRound = { title: string; photoCount: number; expiresAt: number };
+/** animated: an animated GIF, served as it is (never re-encoded to JPEG, which would freeze it). */
+export type GalleryPhoto = { bytes: Uint8Array; animated?: boolean };
+/** gifFrom: index of the first animated GIF (items before it are JPEG photos); omitted when there are none. */
+export type GalleryRound = { title: string; photoCount: number; expiresAt: number; gifFrom?: number };
 export type GalleryDeps = {
   /** The round a token opens (null = unknown/expired/revoked). */
   resolve(token: string): GalleryRound | null;
@@ -47,7 +49,8 @@ h1{font-size:19px;margin:6px 0 4px;text-align:center;font-weight:600}.sub{margin
 <div id="view" role="dialog"><img id="big" alt=""><div class="row"><a id="dl" download></a><button id="close" type="button"></button></div></div>
 <script>
 (function(){
-var th=(navigator.language||'th').toLowerCase().indexOf('th')===0,N=${round.photoCount},B=${JSON.stringify(base)};
+var th=(navigator.language||'th').toLowerCase().indexOf('th')===0,N=${round.photoCount},G=${round.gifFrom ?? round.photoCount},B=${JSON.stringify(base)};
+function ext(i){return i>=G?'gif':'jpg';}
 var T={sub:th?'แตะรูปเพื่อดู หรือกดปุ่มด้านล่างเพื่อบันทึกทุกรูปลงมือถือ':'Tap a photo to view, or save them all to your phone below.',all:th?'บันทึกทั้งหมดลงอัลบั้ม':'Save all to my photos',
 dl:th?'ดาวน์โหลดรูปนี้':'Download this photo',close:th?'ปิด':'Close',prep:th?'กำลังเตรียมรูป ':'Preparing ',saved:th?'บันทึกแล้ว ':'Saved ',fail:th?'บันทึกไม่สำเร็จ ลองกดอีกครั้ง หรือกดค้างที่รูปแล้วเลือกบันทึก':'Could not save. Try again, or press and hold a photo and choose Save.',
 hold:th?'ทางลัด: กดค้างที่รูปแล้วเลือก “บันทึกรูปภาพ” ได้เสมอ':'Tip: press and hold any photo and choose Save Image.',
@@ -59,11 +62,11 @@ var ua=navigator.userAgent||'';if(/FBAN|FBAV|Instagram|Line\\//i.test(ua)){var b
 function st(t,c){var e=$('st');e.textContent=t;e.className=c||'';}
 function url(i,size,dl){return B+'/p/'+i+'?size='+size+(dl?'&dl=1':'');}
 var cells=document.querySelectorAll('.cell');
-for(var k=0;k<cells.length;k++)cells[k].onclick=function(){var i=this.getAttribute('data-i');$('big').src=url(i,'preview');$('dl').href=url(i,'download',1);$('dl').setAttribute('download','KOKO_'+(+i+1)+'.jpg');$('view').style.display='flex';};
+for(var k=0;k<cells.length;k++)cells[k].onclick=function(){var i=this.getAttribute('data-i');$('big').src=url(i,'preview');$('dl').href=url(i,'download',1);$('dl').setAttribute('download','KOKO_'+(+i+1)+'.'+ext(+i));$('view').style.display='flex';};
 $('close').onclick=function(){$('view').style.display='none';$('big').removeAttribute('src');};
-function getFile(i){return fetch(url(i,'download')).then(function(r){if(!r.ok)throw new Error('http');return r.blob();}).then(function(bl){return new File([bl],'KOKO_'+(i+1)+'.jpg',{type:'image/jpeg'});});}
+function getFile(i){return fetch(url(i,'download')).then(function(r){if(!r.ok)throw new Error('http');return r.blob();}).then(function(bl){return new File([bl],'KOKO_'+(i+1)+'.'+ext(i),{type:ext(i)==='gif'?'image/gif':'image/jpeg'});});}
 function sequentialDownload(){
-  st(T.legacy);var i=0;(function next(){if(i>=N){st(T.saved+N+'/'+N,'ok');return;}var a=document.createElement('a');a.href=url(i,'download',1);a.download='KOKO_'+(i+1)+'.jpg';document.body.appendChild(a);a.click();a.remove();i++;st(T.saved+i+'/'+N);setTimeout(next,700);})();
+  st(T.legacy);var i=0;(function next(){if(i>=N){st(T.saved+N+'/'+N,'ok');return;}var a=document.createElement('a');a.href=url(i,'download',1);a.download='KOKO_'+(i+1)+'.'+ext(i);document.body.appendChild(a);a.click();a.remove();i++;st(T.saved+i+'/'+N);setTimeout(next,700);})();
 }
 $('all').onclick=function(){
   var btn=this;btn.disabled=true;
@@ -154,7 +157,7 @@ export class GuestGalleryServer {
     if (!round) { send(410, expiredPage(), { 'Content-Type': 'text/html; charset=utf-8' }); return; }
     if (match[3]) {
       const files: { name: string; bytes: Uint8Array }[] = [];
-      for (let i = 0; i < round.photoCount; i++) { const photo = this.deps.readPhoto(token, i); if (photo) files.push({ name: `KOKO_${i + 1}.jpg`, bytes: photo.bytes }); }
+      for (let i = 0; i < round.photoCount; i++) { const photo = this.deps.readPhoto(token, i); if (photo) files.push({ name: `KOKO_${i + 1}.${photo.animated ? 'gif' : 'jpg'}`, bytes: photo.bytes }); }
       if (!files.length) { send(404, 'Not found'); return; }
       const zip = buildZip(files);
       this.servedPhotos += files.length;
@@ -173,7 +176,7 @@ export class GuestGalleryServer {
     const photo = this.deps.readPhoto(token, index);
     if (!photo) { send(404, 'Not found'); return; }
     let bytes: Uint8Array = photo.bytes;
-    if (size !== 'original') {
+    if (size !== 'original' && !photo.animated) {
       const key = `${token}:${index}:${size}`;
       const cached = this.cache.get(key);
       if (cached) bytes = cached;
@@ -182,8 +185,8 @@ export class GuestGalleryServer {
         if (size === 'thumb') { if (this.cache.size >= 200) this.cache.delete(this.cache.keys().next().value as string); this.cache.set(key, bytes); }
       }
     }
-    const headers: Record<string, string> = { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.byteLength), 'Cache-Control': 'private, max-age=3600' };
-    if (url.searchParams.get('dl') === '1') headers['Content-Disposition'] = `attachment; filename="KOKO_${index + 1}.jpg"`;
+    const headers: Record<string, string> = { 'Content-Type': photo.animated ? 'image/gif' : 'image/jpeg', 'Content-Length': String(bytes.byteLength), 'Cache-Control': 'private, max-age=3600' };
+    if (url.searchParams.get('dl') === '1') headers['Content-Disposition'] = `attachment; filename="KOKO_${index + 1}.${photo.animated ? 'gif' : 'jpg'}"`;
     this.servedPhotos++;
     send(200, request.method === 'HEAD' ? '' : bytes, headers);
   }

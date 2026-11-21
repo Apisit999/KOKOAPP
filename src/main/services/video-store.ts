@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isGif } from '../../shared/gif-encoder.ts';
 
 export type VideoRecord = {
   id: string;
   fileName: string;
-  mimeType: 'video/webm';
+  /** A WebM clip, or an animated GIF (GIF / Boomerang templates). Both are stored, listed, trashed and shared as one "clip". */
+  mimeType: 'video/webm' | 'image/gif';
   byteLength: number;
   width: number;
   height: number;
@@ -18,11 +20,12 @@ type VideoIndex = { schemaVersion: 1; videos: VideoRecord[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMPTY: VideoIndex = { schemaVersion: 1, videos: [] };
 
+const isWebm = (bytes: Uint8Array) => bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
 function validRecord(value: unknown): value is VideoRecord {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === 'string' && UUID.test(item.id)
-    && item.fileName === `${item.id}.webm` && item.mimeType === 'video/webm'
+    && ((item.mimeType === 'video/webm' && item.fileName === `${item.id}.webm`) || (item.mimeType === 'image/gif' && item.fileName === `${item.id}.gif`))
     && Number.isSafeInteger(item.byteLength) && (item.byteLength as number) >= 4 && (item.byteLength as number) <= 100 * 1024 * 1024
     && Number.isSafeInteger(item.width) && (item.width as number) > 0 && (item.width as number) <= 8192
     && Number.isSafeInteger(item.height) && (item.height as number) > 0 && (item.height as number) <= 8192
@@ -62,6 +65,11 @@ export class VideoStore {
   }
 
   saveWebm(bytes: Uint8Array, width: number, height: number, durationMs: number, eventId: string | null): Promise<VideoRecord> {
+    return this.saveClip(bytes, width, height, durationMs, eventId);
+  }
+
+  /** Saves a WebM or GIF clip; the format is read from the file's own first bytes, never from what the caller claims. */
+  saveClip(bytes: Uint8Array, width: number, height: number, durationMs: number, eventId: string | null): Promise<VideoRecord> {
     const task = this.writeQueue.then(() => this.saveSerial(bytes, width, height, durationMs, eventId));
     this.writeQueue = task.then(() => undefined, () => undefined);
     return task;
@@ -72,6 +80,13 @@ export class VideoStore {
     this.configure();
     const videos = this.readIndex().videos.filter(item => eventId === undefined || (item.eventId ?? null) === eventId);
     return videos.slice().sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(offset, offset + limit);
+  }
+
+  /** Metadata of one clip without reading its file; null when unknown. */
+  getRecord(id: string): VideoRecord | null {
+    if (!UUID.test(id)) return null;
+    this.configure();
+    return this.readIndex().videos.find(item => item.id === id) ?? null;
   }
 
   read(id: string): { video: VideoRecord; bytes: Uint8Array } {
@@ -90,13 +105,14 @@ export class VideoStore {
   private async saveSerial(bytes: Uint8Array, width: number, height: number, durationMs: number, eventId: string | null): Promise<VideoRecord> {
     this.configure();
     if (!(bytes instanceof Uint8Array) || bytes.byteLength < 4 || bytes.byteLength > 100 * 1024 * 1024
-      || bytes[0] !== 0x1a || bytes[1] !== 0x45 || bytes[2] !== 0xdf || bytes[3] !== 0xa3) throw new Error('Invalid WebM video');
+      || !(isWebm(bytes) || isGif(bytes))) throw new Error('Invalid WebM or GIF clip');
+    const mimeType: VideoRecord['mimeType'] = isGif(bytes) ? 'image/gif' : 'video/webm';
     if (!Number.isSafeInteger(width) || width < 1 || width > 8192 || !Number.isSafeInteger(height) || height < 1 || height > 8192) throw new Error('Invalid video dimensions');
     if (!Number.isSafeInteger(durationMs) || durationMs < 500 || durationMs > 30_000) throw new Error('Video must be 0.5 to 30 seconds long');
     if (eventId !== null && !UUID.test(eventId)) throw new Error('Invalid event ID');
     const index = this.readIndex();
     const id = randomUUID();
-    const fileName = `${id}.webm`;
+    const fileName = `${id}.${mimeType === 'image/gif' ? 'gif' : 'webm'}`;
     const filePath = path.join(this.directory, fileName);
     let descriptor: number | undefined;
     try {
@@ -105,7 +121,7 @@ export class VideoStore {
       fsyncSync(descriptor);
       closeSync(descriptor); descriptor = undefined;
       const video: VideoRecord = {
-        id, fileName, mimeType: 'video/webm', byteLength: bytes.byteLength, width, height, durationMs,
+        id, fileName, mimeType, byteLength: bytes.byteLength, width, height, durationMs,
         sha256: createHash('sha256').update(bytes).digest('hex'), savedAt: new Date().toISOString(), ...(eventId ? { eventId } : {})
       };
       this.writeIndex({ schemaVersion: 1, videos: [...index.videos, video] });

@@ -108,18 +108,20 @@ export function SessionVideo({ id, th }: { id: string; th: boolean }) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [isGif, setIsGif] = useState(false);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   async function openVideo() {
     setBusy(true);
     setError('');
     try {
       const result = await window.koko.readVideo(id);
-      setUrl(URL.createObjectURL(new Blob([Uint8Array.from(result.webmBytes)], { type: 'video/webm' })));
+      setIsGif(result.video.mimeType === 'image/gif');
+      setUrl(URL.createObjectURL(new Blob([Uint8Array.from(result.webmBytes)], { type: result.video.mimeType })));
     } catch { setError(th ? 'เปิดคลิปไม่สำเร็จ ตรวจสอบโฟลเดอร์จัดเก็บ' : 'Could not open this clip. Check the storage folder.'); }
     finally { setBusy(false); }
   }
   async function exportVideo() { try { await window.koko.exportVideo(id); } catch { setError(th ? 'ส่งออกคลิปไม่สำเร็จ' : 'Could not export this clip.'); } }
-  return <div className="session-video-item">{url ? <><video controls playsInline src={url} aria-label={th ? 'คลิปจากรอบถ่าย' : 'Clip from this session'} /><button type="button" className="camera-secondary" onClick={() => void exportVideo()}>{th ? 'ส่งออกคลิป' : 'Export clip'} ↓</button></> : <button type="button" className="camera-secondary" onClick={() => void openVideo()} disabled={busy}>{busy ? (th ? 'กำลังเปิดคลิป…' : 'Loading clip…') : (th ? '▶ เปิดคลิปวิดีโอ' : '▶ Play video clip')}</button>}{error && <small role="alert">{error}</small>}</div>;
+  return <div className="session-video-item">{url ? <>{isGif ? <img src={url} alt={th ? 'GIF จากรอบถ่าย' : 'GIF from this session'} /> : <video controls playsInline src={url} aria-label={th ? 'คลิปจากรอบถ่าย' : 'Clip from this session'} />}<button type="button" className="camera-secondary" onClick={() => void exportVideo()}>{th ? 'ส่งออกคลิป' : 'Export clip'} ↓</button></> : <button type="button" className="camera-secondary" onClick={() => void openVideo()} disabled={busy}>{busy ? (th ? 'กำลังเปิดคลิป…' : 'Loading clip…') : (th ? '▶ เปิดคลิปวิดีโอ' : '▶ Play video clip')}</button>}{error && <small role="alert">{error}</small>}</div>;
 }
 
 export function KokoMemorySessionAction({ session, th }: { session: import('../shared/contract').CaptureSessionRecord; th: boolean }) {

@@ -140,3 +140,32 @@ test('all.zip contains every photo, valid for a real unzip, and unknown tokens g
     assert.equal((await fetch(`${base}/s/${'B'.repeat(24)}/all.zip`)).status, 410);
   } finally { await server.stop(); }
 });
+
+test('GIF items are served untouched as image/gif, named .gif, zipped as .gif, and the page knows where they start', async () => {
+  const TOKEN = 'abcdefghijklmnopqrstuvwx';
+  const gif = Buffer.from('GIF89a-not-a-real-gif-but-served-as-is');
+  const photos = [jpeg(1), jpeg(2)];
+  const renders = [];
+  const server = new GuestGalleryServer({
+    resolve: t => t === TOKEN ? { title: 'T', photoCount: 3, gifFrom: 2, expiresAt: Date.now() + 1000 } : null,
+    readPhoto: (t, i) => t === TOKEN ? (i < 2 ? { bytes: photos[i] } : i === 2 ? { bytes: gif, animated: true } : null) : null,
+    render: (bytes, max) => { renders.push(max); return Buffer.concat([Buffer.from(bytes), Buffer.from([0xaa])]); }
+  });
+  await server.start(0, '127.0.0.1');
+  const base = `http://127.0.0.1:${server.status().port}`;
+  try {
+    for (const size of ['thumb', 'preview', 'download']) {
+      const res = await fetch(`${base}/s/${TOKEN}/p/2?size=${size}`);
+      assert.equal(res.headers.get('content-type'), 'image/gif', size);
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()), gif, 'never re-encoded: ' + size);
+    }
+    assert.deepEqual(renders, [], 'the GIF never went through the JPEG renderer');
+    const dl = await fetch(`${base}/s/${TOKEN}/p/2?dl=1`);
+    assert.match(dl.headers.get('content-disposition'), /KOKO_3\.gif/);
+    assert.match((await fetch(`${base}/s/${TOKEN}/p/0?dl=1`)).headers.get('content-disposition'), /KOKO_1\.jpg/);
+    const page = await (await fetch(`${base}/s/${TOKEN}`)).text();
+    assert.match(page, /G=2,/);
+    const zip = Buffer.from(await (await fetch(`${base}/s/${TOKEN}/all.zip`)).arrayBuffer());
+    for (const name of ['KOKO_1.jpg', 'KOKO_2.jpg', 'KOKO_3.gif']) assert.ok(zip.includes(Buffer.from(name)), name);
+  } finally { await server.stop(); }
+});

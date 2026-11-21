@@ -9,6 +9,7 @@ import { applyGreenScreen } from './camera/chroma-key';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
 import { drawComposition, printableSheet } from './templates';
+import { boomerangOrder, encodeGif, type GifFrame } from '../shared/gif-encoder';
 import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
 
 const loadAutoMode = () => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } };
@@ -69,6 +70,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   const [recordingVideo, setRecordingVideo] = useState(false);
   const [roundVideoId, setRoundVideoId] = useState('');
   const [roundVideoUrl, setRoundVideoUrl] = useState('');
+  const [roundVideoIsGif, setRoundVideoIsGif] = useState(false);
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
   const [autoFinishLeft, setAutoFinishLeft] = useState<number | null>(null);
   const pendingPrintRef = useRef<Uint8Array | null>(null);
@@ -394,6 +396,40 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           savedPhotoIds.push(saved.id);
           try { roundRecords.push((await window.koko.readPhoto(saved.id)).photo); } catch { /* The original is safely saved; preview loading can recover later. */ }
           try { await onCapture(saved); } catch { setCaptureNotice(th ? 'บันทึกภาพแล้ว แต่โหลดตัวอย่างภาพไม่สำเร็จ' : 'Photo saved, but the gallery preview did not refresh.'); }        }
+      } else if (guestMode && (guestTemplate?.videoFormat === 'gif' || guestTemplate?.videoFormat === 'boomerang')) {
+        // GIF / Boomerang: grab frames from the live picture, then encode one looping GIF. No sound, works in every messaging app.
+        if (!stream || !video || !video.videoWidth) throw new Error(th ? 'ยังไม่ได้เชื่อมต่อกล้อง' : 'Camera is not connected.');
+        const boomerang = guestTemplate.videoFormat === 'boomerang';
+        const FPS = 10; const total = Math.round(FPS * (boomerang ? 1.5 : 3));
+        const scale = Math.min(1, 400 / Math.max(video.videoWidth, video.videoHeight));
+        const gifWidth = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2); const gifHeight = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
+        const grab = document.createElement('canvas'); grab.width = gifWidth; grab.height = gifHeight;
+        const grabContext = grab.getContext('2d', { willReadFrequently: true });
+        if (!grabContext) throw new Error(th ? 'เครื่องนี้สร้าง GIF ไม่ได้' : 'This computer cannot make a GIF.');
+        const frames: GifFrame[] = [];
+        setRecordingVideo(true);
+        try {
+          for (let n = 0; n < total; n++) {
+            if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
+            grabContext.drawImage(video, 0, 0, gifWidth, gifHeight);
+            frames.push({ rgba: grabContext.getImageData(0, 0, gifWidth, gifHeight).data });
+            await waitForCaptureDelay(1000 / FPS, controller.signal);
+          }
+        } finally { setRecordingVideo(false); }
+        setCaptureNotice(th ? 'กำลังสร้าง GIF…' : 'Making your GIF…');
+        await new Promise(resolve => setTimeout(resolve, 30)); // let the notice paint before the encoder keeps the thread busy
+        const ordered = boomerang ? boomerangOrder(frames) : frames;
+        const gifBytes = encodeGif(ordered, gifWidth, gifHeight, 1000 / FPS);
+        setCaptureNotice('');
+        if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
+        const durationMs = Math.max(500, Math.min(30_000, Math.round(ordered.length * (1000 / FPS))));
+        const saved = await window.koko.saveVideo(gifBytes, gifWidth, gifHeight, durationMs, grant.authorizationId);
+        savedVideoId = saved.id;
+        setRoundVideoId(saved.id);
+        setRoundVideoIsGif(true);
+        setRoundCloudUploaded(current => current && saved.cloudUploaded === true);
+        setRoundVideoUrl(URL.createObjectURL(new Blob([Uint8Array.from(gifBytes)], { type: 'image/gif' })));
+        try { await onVideoCapture?.(saved); } catch { setCaptureNotice(th ? 'บันทึก GIF แล้ว แต่โหลดสถานะคลังไม่สำเร็จ' : 'GIF saved, but the library status did not refresh.'); }
       } else {
         if (!stream || !video) throw new Error(th ? 'ยังไม่ได้เชื่อมต่อกล้อง' : 'Camera is not connected.');
         if (typeof MediaRecorder === 'undefined') throw new Error(th ? 'เครื่องนี้ไม่รองรับการอัดวิดีโอ' : 'Video recording is not supported on this device.');
@@ -491,6 +527,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         savedVideoId = saved.id;
         setRoundVideoId(saved.id);
         setRoundCloudUploaded(current => current && saved.cloudUploaded === true);
+        setRoundVideoIsGif(false);
         setRoundVideoUrl(URL.createObjectURL(clip));
         try { await onVideoCapture?.(saved); } catch { setCaptureNotice(th ? 'บันทึกคลิปแล้ว แต่โหลดสถานะคลังไม่สำเร็จ' : 'Clip saved, but the library status did not refresh.'); }
       }
@@ -767,7 +804,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           </div>
           <div className="capture-actions"><button className={`capture-disc ${recordingVideo ? 'is-recording' : ''}`} onClick={activateCapture} disabled={(captureDisabled && !recordingVideo) || reviewing} aria-label={recordingVideo ? (th ? 'หยุดอัดวิดีโอ' : 'Stop video') : (captureMode === 'video' ? (th ? 'เริ่มอัดวิดีโอ' : 'Record video') : (th ? 'ถ่ายภาพ' : 'Capture'))}><span>{recordingVideo ? <i className="recording-mark" /> : capturing ? <span className="loading-mark">◌</span> : <Icon name="camera" size={27} />}</span></button><span className="capture-caption">{recordingVideo ? (th ? 'กำลังอัด · แตะเพื่อหยุด' : 'RECORDING · TAP TO STOP') : capturing ? (captureMode === 'photo' ? (th ? `${captureProgress || 1}/${photoCount} กำลังบันทึก` : `${captureProgress || 1}/${photoCount} SAVING`) : (th ? 'กำลังเตรียมวิดีโอ…' : 'PREPARING VIDEO…')) : captureMode === 'video' ? (th ? 'อัดวิดีโอ' : 'RECORD VIDEO') : (th ? 'ถ่ายภาพ' : 'CAPTURE')}</span>{!guestMode && <button className="export-latest" onClick={() => photos[0] && onExportPhoto?.(photos[0])} disabled={!photos.length}>{th ? 'ส่งออกล่าสุด' : 'Export latest'}</button>}</div>
         </div>
-        {guestMode && reviewing && roundVideoUrl && <section className="guest-composition"><video controls playsInline src={roundVideoUrl} aria-label={th ? 'คลิปวิดีโอของคุณ' : 'Your recorded clip'} /><button type="button" className="camera-secondary" onClick={() => roundVideoId && void window.koko.exportVideo(roundVideoId)}>{th ? 'ส่งออกคลิปวิดีโอ' : 'Export video clip'} ↓</button></section>}
+        {guestMode && reviewing && roundVideoUrl && <section className="guest-composition">{roundVideoIsGif /* eslint-disable-line @next/next/no-img-element */ ? <img src={roundVideoUrl} alt={th ? 'GIF ของคุณ' : 'Your GIF'} /> : <video controls playsInline src={roundVideoUrl} aria-label={th ? 'คลิปวิดีโอของคุณ' : 'Your recorded clip'} />}<button type="button" className="camera-secondary" onClick={() => roundVideoId && void window.koko.exportVideo(roundVideoId)}>{th ? 'ส่งออกคลิปวิดีโอ' : 'Export video clip'} ↓</button></section>}
         {reviewing ? <div className="capture-feedback review-feedback" role="status"><div><strong>{guestMode ? (th ? 'ชอบภาพนี้ไหม' : 'Happy with it?') : (th ? 'ตรวจสอบผลงานของคุณ' : 'Review your capture')}</strong><span>{guestMode ? (th ? 'เลือก “ยืนยันจบรอบ” เพื่อเก็บภาพ หรือ “ถ่ายใหม่” เพื่อลองอีกครั้ง' : 'Tap Finish round to keep it, or Retake to try again.') : (th ? `บันทึกแล้ว ${reviewCount} รายการ · ไฟล์ต้นฉบับยังอยู่ในคลัง` : `${reviewCount} item(s) saved · original files stay in the library`)}</span></div>{autoFinishLeft !== null && autoFinishLeft > 0 && <span className="auto-finish">{th ? `จบรอบอัตโนมัติใน ${autoFinishLeft} วินาที` : `Finishing automatically in ${autoFinishLeft}s`}</span>}{guestMode && roundIncomplete && <span className="guest-review-warning" role="alert">{th ? 'ถ่ายได้ไม่ครบตามที่ตั้งไว้ กรุณาเลือก “ถ่ายใหม่” หรือแจ้งเจ้าหน้าที่' : 'Not every photo could be taken. Tap Retake to try again, or ask the staff.'}</span>}<div className="review-actions">{roundPhotos[0] && <button type="button" onClick={() => onOpenPhoto?.(roundPhotos[0])}>{th ? 'ดูภาพ' : 'View photo'}</button>}{roundVideoId && <button type="button" onClick={() => void window.koko.exportVideo(roundVideoId)}>{th ? 'บันทึกคลิป' : 'Save clip'}</button>}<button type="button" onClick={() => void retakeRound()}>{captureMode === 'video' ? (th ? 'อัดใหม่' : 'Record again') : (th ? 'ถ่ายใหม่' : 'Retake')}</button><button type="button" className="review-confirm" onClick={() => void confirmRound()}>{th ? 'ยืนยันจบรอบ' : 'Finish round'}</button></div></div> : (captureError || captureNotice || !storageReady) && <div className={`capture-feedback ${captureError ? 'has-error' : ''}`} role={captureError ? 'alert' : 'status'}>{captureError || captureNotice || (th ? 'เลือกโฟลเดอร์จัดเก็บใน Settings ก่อนเริ่ม' : 'Choose a storage folder in Settings before capturing.')}</div>}
         {reviewing && (roundPhotoIds.length > 0 || roundVideoId) && (!guestMode || roundShareUrl) && <div className="photo-cloud-share" role="status">{roundShareUrl ? <><span>{roundCloudUploaded ? (boothHosted ? (th ? 'ผลงานรอบนี้พร้อมให้แขกสแกน QR เพื่อโหลดแล้ว (ส่งจากเครื่องนี้)' : 'This round is ready for guests to scan and download (served from this computer).') : (th ? 'อัปโหลดผลงานรอบนี้ไปยังอัลบั้มส่วนตัวแล้ว' : 'This session is uploaded to its private album.')) : (th ? 'สแกนได้เลย — รูปกำลังอัปโหลดและจะขึ้นในหน้าเองเมื่อเน็ตพร้อม' : 'Scan now: photos are uploading and appear on the page by themselves.')}</span>{!roundCloudUploaded && !guestMode && <button type="button" onClick={() => void retryCloudUpload()} disabled={cloudSyncing}>{cloudSyncing ? (th ? 'กำลังอัปโหลด…' : 'Uploading…') : (th ? 'ลองอัปโหลดอีกครั้ง' : 'Retry upload')}</button>}<button type="button" onClick={() => void copyShareLink()}>{th ? 'คัดลอกลิงก์อัลบั้ม' : 'Copy private album link'} ↗</button>{receiptSettings.ready && !guestMode && <span className="receipt-print-controls"><button type="button" onClick={() => void printReceipt(roundSessionId, true)} disabled={receiptBusy}>{receiptBusy ? (th ? 'กำลังพิมพ์…' : 'Printing…') : (th ? `พิมพ์ใบเสร็จ QR × ${receiptCopies}` : `Print QR receipt × ${receiptCopies}`)}</button><button type="button" aria-label={th ? 'ลดจำนวนใบ' : 'Fewer slips'} onClick={() => setReceiptCopies(count => Math.max(1, count - 1))}>−</button><button type="button" aria-label={th ? 'เพิ่มจำนวนใบ' : 'More slips'} onClick={() => setReceiptCopies(count => Math.min(10, count + 1))}>+</button></span>}{shareQrDataUrl && <div className="private-album-qr"><img src={shareQrDataUrl} alt={th ? 'QR สำหรับเปิดอัลบั้มส่วนตัว' : 'QR code for this private album'} /><small>{th ? 'สแกนเพื่อดูและดาวน์โหลดภาพ/วิดีโอ' : 'Scan to view and download this session'}</small></div>}</> : cloudUnavailable ? <span>{th ? 'บันทึกในเครื่องแล้ว — แผนของคุณไม่รวมอัลบั้มออนไลน์' : 'Saved on this computer. Your plan does not include online albums.'}</span> : <><span>{th ? 'ผลงานอยู่ในเครื่องแล้ว — ยังอัปโหลดไม่ครบ' : 'Media is saved locally; cloud upload is incomplete.'}</span><button type="button" onClick={() => void retryCloudUpload()} disabled={cloudSyncing}>{cloudSyncing ? (th ? 'กำลังอัปโหลด…' : 'Uploading…') : (th ? 'ลองอัปโหลดอีกครั้ง' : 'Retry upload')}</button></>}{captureNotice && <span>{captureNotice}</span>}</div>}
           <div className="event-session-panel"><span className="event-icon"><Icon name="calendar" /></span><div className="event-copy"><span className="panel-kicker">EVENT SESSION</span><strong>{activeEventName || (th ? 'เซสชันในเครื่อง' : 'Local photo session')}</strong><small>{storageReady ? (th ? `โฟลเดอร์: ${storageName}` : `Folder: ${storageName}`) : (th ? 'ยังไม่ได้เลือกโฟลเดอร์จัดเก็บ' : 'No photo folder selected')}</small></div><button className="icon-button folder-action" onClick={storageReady ? onOpenStorage : onOpenSettings} title={storageReady ? (th ? 'เปิดโฟลเดอร์ภาพ' : 'Open photo folder') : (th ? 'เลือกโฟลเดอร์ภาพ' : 'Choose a photo folder')} aria-label={storageReady ? (th ? 'เปิดโฟลเดอร์ภาพ' : 'Open photo folder') : (th ? 'เลือกโฟลเดอร์ภาพ' : 'Choose a photo folder')}><Icon name={storageReady ? 'folder' : 'settings'} /></button><span className={`storage-ready ${storageReady ? 'is-ready' : ''}`}><i />{storageReady ? (th ? 'บันทึกพร้อม' : 'READY TO SAVE') : (th ? 'ตั้งค่าพื้นที่' : 'SET STORAGE')}</span></div>
