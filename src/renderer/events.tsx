@@ -45,16 +45,17 @@ export function EventsPage({ events, activeEventId, onRefresh, onMessage, th }: 
   }
   const [albums, setAlbums] = useState<Awaited<ReturnType<typeof window.koko.listCloudAlbums>> | null>(null);
   const [albumsBusy, setAlbumsBusy] = useState(false);
+  const [albumsError, setAlbumsError] = useState("");
   async function loadAlbums() {
-    setAlbumsBusy(true); setError('');
+    setAlbumsBusy(true); setAlbumsError('');
     try { setAlbums(await window.koko.listCloudAlbums()); }
-    catch (reason) { setError(th ? 'ดึงอัลบั้มจากบัญชีไม่สำเร็จ ตรวจว่าเชื่อมบัญชีแล้ว แพ็กเกจมีอัลบั้มออนไลน์ และต่ออินเทอร์เน็ตอยู่' : 'Could not load albums. Check that the account is linked, the plan has online albums, and the internet is on.'); void reason; }
+    catch (reason) { setAlbums(null); setAlbumsError(th ? 'ดึงอัลบั้มจากบัญชีไม่สำเร็จ ตรวจว่าเชื่อมบัญชีแล้ว แพ็กเกจมีอัลบั้มออนไลน์ และต่ออินเทอร์เน็ตอยู่' : 'Could not load albums. Check that the account is linked, the plan has online albums, and the internet is on.'); void reason; }
     finally { setAlbumsBusy(false); }
   }
   async function useAlbum(clientEventId: string) {
-    setError('');
+    setAlbumsError('');
     try { const active = await window.koko.useCloudAlbum(clientEventId); await onRefresh(); onMessage(th ? `เริ่มใช้อัลบั้ม “${active?.name ?? ''}” แล้ว รูปที่ถ่ายต่อจากนี้จะขึ้นอัลบั้มนี้บนเว็บ` : `Album “${active?.name ?? ''}” is now active. New photos go to this album on the web.`); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not use this album.'); }
+    catch (reason) { setAlbumsError(reason instanceof Error ? reason.message.replace(/^Error invoking remote method [^:]+: (Error: )?/, '') : 'Could not use this album.'); }
   }
   function edit(item: EventListItem) { setEditingId(item.id); setForm({ name: item.name, date: item.date ?? '', notes: item.notes, receiptMessage: item.receiptMessage ?? '' }); }
 
@@ -76,6 +77,7 @@ export function EventsPage({ events, activeEventId, onRefresh, onMessage, th }: 
       <section className="event-list"><h2>{th ? 'ดึงอัลบั้มจากบัญชี' : 'Albums from account'}</h2>
         <p className="lead">{th ? 'อัลบั้มที่สร้างบนเว็บ KOKO Studio (หรือที่ตู้อื่นในบัญชีเดียวกันใช้อยู่) เลือกแล้วรูปจากตู้นี้จะขึ้นอัลบั้มเดียวกัน' : 'Albums made on the KOKO Studio website (or used by another booth on this account). Pick one and this booth uploads into the same album.'}</p>
         <button className="camera-secondary" type="button" onClick={() => void loadAlbums()} disabled={albumsBusy}>{albumsBusy ? (th ? 'กำลังโหลด…' : 'Loading…') : albums ? (th ? 'โหลดใหม่' : 'Refresh') : (th ? 'ดึงอัลบั้มจากบัญชี' : 'Load albums')}</button>
+        {albumsError && <p className="event-error" role="alert">{albumsError}</p>}
         {albums && (albums.length ? albums.map(album => <article className={`event-card ${album.clientEventId === activeEventId ? 'active' : ''}`} key={album.clientEventId}>
           <div className="event-card-heading"><div><h3>{album.name}</h3><small>{album.date || (th ? 'ไม่ระบุวันที่' : 'No date set')} · {album.photoCount} {th ? 'ภาพบนเว็บ' : 'photos online'}</small></div></div>
           <div className="event-card-actions">{album.clientEventId === activeEventId ? <span>{th ? 'กำลังใช้อยู่' : 'In use'}</span> : <button className="camera-secondary" type="button" onClick={() => void useAlbum(album.clientEventId)}>{th ? 'ใช้อัลบั้มนี้' : 'Use this album'}</button>}</div>
