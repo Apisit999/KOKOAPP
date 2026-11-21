@@ -136,6 +136,17 @@ export function loadGuestTemplate(): GuestTemplate | null {
   } catch { return null; }
 }
 
+/** The sheet that goes to the printer: a 2x6 strip is printed twice side by side (a 4x6 sheet cut in half gives two strips). */
+export function printableSheet(output: HTMLCanvasElement, template: Template, stripTwoUp: boolean): HTMLCanvasElement {
+  if (template.size !== 'strip' || !stripTwoUp) return output;
+  const printable = document.createElement('canvas');
+  printable.width = output.width * 2; printable.height = output.height;
+  const sheet = printable.getContext('2d');
+  if (!sheet) throw new Error('Could not create the print sheet.');
+  sheet.drawImage(output, 0, 0); sheet.drawImage(output, output.width, 0);
+  return printable;
+}
+
 export async function drawComposition(canvas: HTMLCanvasElement, photos: PhotoRecord[], template: Template, language: boolean) {
   await ensureFonts([template.fontId, ...(template.textLayers ?? []).map(layer => layer.fontId)]);
   const { width, height } = canvasSize(template.size, template.count);
@@ -513,14 +524,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
   async function buildPrintable() {
     const output = document.createElement('canvas');
     await drawComposition(output, available, template, th);
-    // A 2x6 strip is printed twice side by side on one sheet (a 4x6 sheet cut in half gives two strips).
-    if (template.size !== 'strip' || !stripTwoUp) return output;
-    const printable = document.createElement('canvas');
-    printable.width = output.width * 2; printable.height = output.height;
-    const sheet = printable.getContext('2d');
-    if (!sheet) throw new Error('Could not create the print sheet.');
-    sheet.drawImage(output, 0, 0); sheet.drawImage(output, output.width, 0);
-    return printable;
+    return printableSheet(output, template, stripTwoUp);
   }
   async function previewSheet() {
     if (!complete || busy) return;

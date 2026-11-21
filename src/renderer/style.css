@@ -821,3 +821,7 @@ button { -webkit-tap-highlight-color: transparent }
 .receipt-settings .setting-row select, .receipt-settings .setting-row input:not([type=checkbox]) { max-width: 420px }
 .receipt-settings .setting-row > div:not(.segmented-control) { display: flex; flex-wrap: wrap; gap: 8px }
 .receipt-settings .setting-row input:not([type=checkbox]), .receipt-settings .setting-row select, .session-search input[type=search], .session-search select { min-height: 36px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit }
+
+.auto-finish { display: block; margin-top: 6px; color: var(--gold-light); font-size: 13px }
+.auto-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 8px 0 }
+.auto-mode-grid label:not(.audio-toggle), .storage-settings > div > label:not(.audio-toggle) { display: grid; gap: 4px; font-size: 13px }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AUTO_MODE_KEY, normalizeAutoMode, type AutoModeSettings as AutoModeSettingsValue } from '../shared/auto-mode';
 import QRCode from 'qrcode';
 import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus, TabletFrameStatus } from '../shared/contract';
 
@@ -62,6 +63,34 @@ export function PhoneCameraSettings({ th, storageReady, onMessage }: { th: boole
     finally { setBusy(false); }
   }
   return <section className="storage-settings"><div><strong>{th ? 'ใช้มือถือเป็นกล้อง' : 'Phone as camera'}</strong><p>{th ? 'ให้มือถือเครื่องไหนก็ได้ (iPhone / Android) สแกน QR แล้วถ่ายรูปส่งเข้าแอปทันที ต้องเชื่อม Wi‑Fi เดียวกับคอมพิวเตอร์เครื่องนี้ ไม่ต้องใช้อินเทอร์เน็ต และไม่ต้องลงแอปในมือถือ' : 'Any phone (iPhone / Android) scans the QR code and sends photos straight in. It must be on the same Wi‑Fi as this computer. No internet and no phone app needed.'}</p>{phone.enabled && qr && <img src={qr} alt={th ? 'QR สำหรับเปิดกล้องมือถือ' : 'QR code to open the phone camera'} width={180} height={180} style={{ background: '#fff', borderRadius: 8, margin: '8px 0' }} />}{phone.enabled && phone.url && <small style={{ wordBreak: 'break-all' }}>{phone.url}</small>}{phone.enabled && <small>{th ? `รับรูปจากมือถือแล้ว ${phone.receivedCount} ภาพ · QR นี้ใช้ได้จนกว่าจะหยุดหรือปิดแอป อย่าแชร์ให้คนนอก` : `${phone.receivedCount} photo(s) received · this QR works until you stop or quit; do not share it outside the venue`}</small>}{phone.lastError && <small className="storage-warning">{phone.lastError}</small>}{phone.enabled && <small>{th ? 'ถ้า Windows ถามเรื่อง Firewall ให้กดอนุญาตสำหรับเครือข่ายส่วนตัว' : 'If Windows asks about the firewall, allow private networks.'}</small>}</div><button className="camera-secondary" onClick={() => void toggle()} disabled={busy || (!storageReady && !phone.enabled)}>{busy ? (th ? 'กำลังตั้งค่า…' : 'Working…') : phone.enabled ? (th ? 'หยุด' : 'Stop') : (th ? 'เปิดโหมดมือถือเป็นกล้อง' : 'Start phone camera')}</button></section>;
+}
+
+export function AutoModeSettings({ th, onMessage }: { th: boolean; onMessage: (value: string) => void }) {
+  const [auto, setAuto] = useState<AutoModeSettingsValue>(() => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } });
+  const [printers, setPrinters] = useState<{ name: string; displayName: string }[]>([]);
+  useEffect(() => { void window.koko.listPrintPrinters().then(list => setPrinters(list)).catch(() => undefined); }, []);
+  function save(next: AutoModeSettingsValue) {
+    const value = normalizeAutoMode(next);
+    try { localStorage.setItem(AUTO_MODE_KEY, JSON.stringify(value)); setAuto(value); }
+    catch { onMessage(th ? 'บันทึกโหมดอัตโนมัติไม่สำเร็จ' : 'Could not save auto mode.'); }
+  }
+  const finishOptions = [0, 15, 30, 45, 60] as const;
+  return <section className="storage-settings"><div><strong>{th ? 'โหมดอัตโนมัติ (ไม่ต้องมีเจ้าหน้าที่)' : 'Auto mode (unattended)'}</strong>
+    <p>{th ? 'ใช้กับโหมดแขก: แขกถ่ายเสร็จ → ใส่เทมเพลต → แสดงภาพและ QR ให้สแกน → จบรอบเองตามเวลา → พิมพ์รูปจากเทมเพลตอัตโนมัติ ถ้าแขกกด “ถ่ายใหม่” จะไม่พิมพ์รูปที่ไม่ใช้ ใบเสร็จ QR ตั้งพิมพ์อัตโนมัติได้ในส่วนเครื่องพิมพ์ใบเสร็จ' : 'For guest mode: shoot → template → result and QR on screen → the round finishes by itself → the template picture prints automatically. A retake is never printed. The QR receipt has its own auto-print switch in the receipt printer settings.'}</p>
+    <label className="audio-toggle"><input type="checkbox" checked={auto.enabled} onChange={event => save({ ...auto, enabled: event.target.checked })} /> <span>{th ? 'เปิดโหมดอัตโนมัติ' : 'Turn on auto mode'}</span></label>
+    {auto.enabled && <>
+      <label className="audio-toggle"><input type="checkbox" checked={auto.printPhoto} onChange={event => save({ ...auto, printPhoto: event.target.checked })} /> <span>{th ? 'พิมพ์รูปจากเทมเพลตอัตโนมัติ' : 'Print the template picture automatically'}</span></label>
+      {auto.printPhoto && <div className="auto-mode-grid">
+        <label>{th ? 'เครื่องพิมพ์รูป' : 'Photo printer'}<select value={auto.printerName} onChange={event => save({ ...auto, printerName: event.target.value })}><option value="">{th ? 'เครื่องพิมพ์หลักของ Windows' : 'Windows default printer'}</option><option value="__koko_simulated_printer__">{th ? 'จำลองการพิมพ์ (ไม่ใช้กระดาษ)' : 'Simulated (no paper)'}</option>{printers.map(printer => <option key={printer.name} value={printer.name}>{printer.displayName || printer.name}</option>)}</select></label>
+        <label>{th ? 'กระดาษ' : 'Paper'}<select value={auto.paper} onChange={event => save({ ...auto, paper: event.target.value as AutoModeSettingsValue['paper'] })}><option value="4x6">4×6</option><option value="A5">A5</option><option value="A4">A4</option><option value="Letter">Letter</option></select></label>
+        <label>{th ? 'จำนวนแผ่น' : 'Copies'}<select value={auto.copies} onChange={event => save({ ...auto, copies: Number(event.target.value) })}>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="audio-toggle"><input type="checkbox" checked={auto.landscape} onChange={event => save({ ...auto, landscape: event.target.checked })} /> <span>{th ? 'แนวนอน' : 'Landscape'}</span></label>
+        <label className="audio-toggle"><input type="checkbox" checked={auto.stripTwoUp} onChange={event => save({ ...auto, stripTwoUp: event.target.checked })} /> <span>{th ? 'แถบ 2×6: พิมพ์ 2 แถบต่อแผ่น 4×6' : '2×6 strips: two per 4×6 sheet'}</span></label>
+      </div>}
+      <label>{th ? 'แสดงผลและ QR ให้แขกนานเท่าไรก่อนจบรอบเอง' : 'How long the result and QR stay before the round finishes'}<select value={auto.finishSeconds} onChange={event => save({ ...auto, finishSeconds: Number(event.target.value) as AutoModeSettingsValue['finishSeconds'] })}>{finishOptions.map(value => <option key={value} value={value}>{value === 0 ? (th ? 'ไม่จบเอง (รอแขกกด)' : 'Never (wait for a tap)') : (th ? `${value} วินาที` : `${value} seconds`)}</option>)}</select></label>
+      <small>{th ? 'ต้องเลือกเทมเพลตสำหรับแขกไว้ และใช้โหมดแขก รูปจะพิมพ์เมื่อแขกกด “ยืนยันจบรอบ” หรือเมื่อหมดเวลา' : 'Choose a guest template and use guest mode. Printing happens when the guest taps Finish or the timer ends.'}</small>
+    </>}
+  </div></section>;
 }
 
 export function TabletFrameSettings({ th, onMessage }: { th: boolean; onMessage: (value: string) => void }) {

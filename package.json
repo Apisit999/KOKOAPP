@@ -45,6 +45,7 @@
     "test:ftp": "node --test tests/ftp-receiver.test.cjs tests/guest-gallery.test.cjs",
     "test:tablet": "node --test tests/tablet-frame-server.test.cjs",
     "test:albums": "node --test tests/cloud-albums.test.cjs",
+    "test:auto-mode": "node --test tests/auto-mode.test.cjs",
     "test:font-store": "node --test tests/font-store.test.cjs",
     "test:error-text": "node --test tests/error-text.test.cjs",
     "test:event-summary": "node --test tests/event-summary.test.cjs",

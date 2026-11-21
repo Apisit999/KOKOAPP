@@ -7,7 +7,10 @@ import { CameraError, type CameraDevice, type CameraStatus } from './camera/came
 import { videoLooksLikeNoSignal } from './camera/no-signal-check';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
-import { drawComposition } from './templates';
+import { drawComposition, printableSheet } from './templates';
+import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
+
+const loadAutoMode = () => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } };
 import { friendlyErrorText } from './error-text';
 import { type GuestTemplate } from './templates';
 import { normalizedRectToPixels } from './template-layout';
@@ -66,6 +69,8 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   const [roundVideoId, setRoundVideoId] = useState('');
   const [roundVideoUrl, setRoundVideoUrl] = useState('');
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
+  const [autoFinishLeft, setAutoFinishLeft] = useState<number | null>(null);
+  const pendingPrintRef = useRef<Uint8Array | null>(null);
   const [captureProgress, setCaptureProgress] = useState(0);
   const [capturing, setCapturing] = useState(false);
   const [captureError, setCaptureError] = useState('');
@@ -496,6 +501,15 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           setGuestCompositionUrl(URL.createObjectURL(blob));
           try { await window.koko.saveComposition(new Uint8Array(await jpegBlob.arrayBuffer()), sessionId); }
           catch { setCaptureNotice(th ? 'สร้างภาพประกอบแล้ว แต่บันทึกสำเนาเข้าคลังไม่สำเร็จ' : 'Composed image rendered, but its library copy could not be saved.'); }
+          // Auto mode: get the print sheet ready now; it is sent when the round is finished, so a retake wastes no paper.
+          const auto = loadAutoMode();
+          if (shouldAutoPrint(auto, true)) {
+            try {
+              const sheet = printableSheet(canvas, guestTemplate, auto.stripTwoUp);
+              const png = await new Promise<Blob>((resolve, reject) => sheet.toBlob(value => value ? resolve(value) : reject(new Error('Could not create print image')), 'image/png'));
+              pendingPrintRef.current = new Uint8Array(await png.arrayBuffer());
+            } catch { setCaptureNotice(th ? 'เตรียมภาพสำหรับพิมพ์ไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่' : 'Could not prepare the print. Please ask the staff.'); }
+          }
         } catch { setCaptureNotice(th ? 'บันทึกภาพต้นฉบับแล้ว แต่สร้างภาพจากเทมเพลตไม่สำเร็จ' : 'Original photos were saved, but the template image could not be rendered.'); }
       }
       setReviewCount(savedPhotoIds.length + (savedVideoId ? 1 : 0));
@@ -570,6 +584,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     } finally { setCloudSyncing(false); }
   }
   async function retakeRound() {
+    pendingPrintRef.current = null; setAutoFinishLeft(null);
     const sessionId = roundSessionIdRef.current;
     if (sessionId) await window.koko.completeCaptureSession(sessionId, 'retaken').catch(() => undefined);
     setReviewing(false);
@@ -581,8 +596,18 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     void capture();
   }
   async function confirmRound() {
+    setAutoFinishLeft(null);
     const sessionId = roundSessionIdRef.current;
     if (sessionId) await window.koko.completeCaptureSession(sessionId, 'confirmed').catch(() => undefined);
+    const print = pendingPrintRef.current;
+    pendingPrintRef.current = null;
+    if (print) {
+      const auto = loadAutoMode();
+      if (shouldAutoPrint(auto, true)) {
+        try { await window.koko.submitPrintImage(print, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies: auto.copies }); setCaptureNotice(th ? 'กำลังพิมพ์รูปของคุณ รับได้ที่เครื่องพิมพ์' : 'Printing your photo. Pick it up at the printer.'); }
+        catch { setCaptureNotice(th ? 'พิมพ์รูปอัตโนมัติไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่' : 'Automatic printing failed. Please ask the staff.'); }
+      }
+    }
     setReviewing(false);
     setReviewCount(0);
     if (guestMode) {
@@ -593,6 +618,23 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       setGuestCompositionUrl('');
     }
   }
+  // Auto mode: the result stays on screen for a while, then the round finishes by itself (and prints) for the next guest.
+  const confirmRef = useRef(confirmRound);
+  confirmRef.current = confirmRound;
+  useEffect(() => {
+    // A round that could not take every photo waits for staff instead.
+    if (!reviewing || roundIncomplete) { setAutoFinishLeft(null); return; }
+    const delay = autoFinishDelay(loadAutoMode(), guestMode);
+    if (delay === null) return;
+    let left = delay;
+    setAutoFinishLeft(left);
+    const timer = window.setInterval(() => {
+      left -= 1;
+      setAutoFinishLeft(left);
+      if (left <= 0) { window.clearInterval(timer); void confirmRef.current(); }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [reviewing, guestMode, roundIncomplete]);
   function cancelSession() { abortRef.current?.abort(); }
   function downloadComposition() {
     if (!guestCompositionUrl) return;
@@ -720,7 +762,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           <div className="capture-actions"><button className={`capture-disc ${recordingVideo ? 'is-recording' : ''}`} onClick={activateCapture} disabled={(captureDisabled && !recordingVideo) || reviewing} aria-label={recordingVideo ? (th ? 'หยุดอัดวิดีโอ' : 'Stop video') : (captureMode === 'video' ? (th ? 'เริ่มอัดวิดีโอ' : 'Record video') : (th ? 'ถ่ายภาพ' : 'Capture'))}><span>{recordingVideo ? <i className="recording-mark" /> : capturing ? <span className="loading-mark">◌</span> : <Icon name="camera" size={27} />}</span></button><span className="capture-caption">{recordingVideo ? (th ? 'กำลังอัด · แตะเพื่อหยุด' : 'RECORDING · TAP TO STOP') : capturing ? (captureMode === 'photo' ? (th ? `${captureProgress || 1}/${photoCount} กำลังบันทึก` : `${captureProgress || 1}/${photoCount} SAVING`) : (th ? 'กำลังเตรียมวิดีโอ…' : 'PREPARING VIDEO…')) : captureMode === 'video' ? (th ? 'อัดวิดีโอ' : 'RECORD VIDEO') : (th ? 'ถ่ายภาพ' : 'CAPTURE')}</span>{!guestMode && <button className="export-latest" onClick={() => photos[0] && onExportPhoto?.(photos[0])} disabled={!photos.length}>{th ? 'ส่งออกล่าสุด' : 'Export latest'}</button>}</div>
         </div>
         {guestMode && reviewing && roundVideoUrl && <section className="guest-composition"><video controls playsInline src={roundVideoUrl} aria-label={th ? 'คลิปวิดีโอของคุณ' : 'Your recorded clip'} /><button type="button" className="camera-secondary" onClick={() => roundVideoId && void window.koko.exportVideo(roundVideoId)}>{th ? 'ส่งออกคลิปวิดีโอ' : 'Export video clip'} ↓</button></section>}
-        {reviewing ? <div className="capture-feedback review-feedback" role="status"><div><strong>{guestMode ? (th ? 'ชอบภาพนี้ไหม' : 'Happy with it?') : (th ? 'ตรวจสอบผลงานของคุณ' : 'Review your capture')}</strong><span>{guestMode ? (th ? 'เลือก “ยืนยันจบรอบ” เพื่อเก็บภาพ หรือ “ถ่ายใหม่” เพื่อลองอีกครั้ง' : 'Tap Finish round to keep it, or Retake to try again.') : (th ? `บันทึกแล้ว ${reviewCount} รายการ · ไฟล์ต้นฉบับยังอยู่ในคลัง` : `${reviewCount} item(s) saved · original files stay in the library`)}</span></div>{guestMode && roundIncomplete && <span className="guest-review-warning" role="alert">{th ? 'ถ่ายได้ไม่ครบตามที่ตั้งไว้ กรุณาเลือก “ถ่ายใหม่” หรือแจ้งเจ้าหน้าที่' : 'Not every photo could be taken. Tap Retake to try again, or ask the staff.'}</span>}<div className="review-actions">{roundPhotos[0] && <button type="button" onClick={() => onOpenPhoto?.(roundPhotos[0])}>{th ? 'ดูภาพ' : 'View photo'}</button>}{roundVideoId && <button type="button" onClick={() => void window.koko.exportVideo(roundVideoId)}>{th ? 'บันทึกคลิป' : 'Save clip'}</button>}<button type="button" onClick={() => void retakeRound()}>{captureMode === 'video' ? (th ? 'อัดใหม่' : 'Record again') : (th ? 'ถ่ายใหม่' : 'Retake')}</button><button type="button" className="review-confirm" onClick={() => void confirmRound()}>{th ? 'ยืนยันจบรอบ' : 'Finish round'}</button></div></div> : (captureError || captureNotice || !storageReady) && <div className={`capture-feedback ${captureError ? 'has-error' : ''}`} role={captureError ? 'alert' : 'status'}>{captureError || captureNotice || (th ? 'เลือกโฟลเดอร์จัดเก็บใน Settings ก่อนเริ่ม' : 'Choose a storage folder in Settings before capturing.')}</div>}
+        {reviewing ? <div className="capture-feedback review-feedback" role="status"><div><strong>{guestMode ? (th ? 'ชอบภาพนี้ไหม' : 'Happy with it?') : (th ? 'ตรวจสอบผลงานของคุณ' : 'Review your capture')}</strong><span>{guestMode ? (th ? 'เลือก “ยืนยันจบรอบ” เพื่อเก็บภาพ หรือ “ถ่ายใหม่” เพื่อลองอีกครั้ง' : 'Tap Finish round to keep it, or Retake to try again.') : (th ? `บันทึกแล้ว ${reviewCount} รายการ · ไฟล์ต้นฉบับยังอยู่ในคลัง` : `${reviewCount} item(s) saved · original files stay in the library`)}</span></div>{autoFinishLeft !== null && autoFinishLeft > 0 && <span className="auto-finish">{th ? `จบรอบอัตโนมัติใน ${autoFinishLeft} วินาที` : `Finishing automatically in ${autoFinishLeft}s`}</span>}{guestMode && roundIncomplete && <span className="guest-review-warning" role="alert">{th ? 'ถ่ายได้ไม่ครบตามที่ตั้งไว้ กรุณาเลือก “ถ่ายใหม่” หรือแจ้งเจ้าหน้าที่' : 'Not every photo could be taken. Tap Retake to try again, or ask the staff.'}</span>}<div className="review-actions">{roundPhotos[0] && <button type="button" onClick={() => onOpenPhoto?.(roundPhotos[0])}>{th ? 'ดูภาพ' : 'View photo'}</button>}{roundVideoId && <button type="button" onClick={() => void window.koko.exportVideo(roundVideoId)}>{th ? 'บันทึกคลิป' : 'Save clip'}</button>}<button type="button" onClick={() => void retakeRound()}>{captureMode === 'video' ? (th ? 'อัดใหม่' : 'Record again') : (th ? 'ถ่ายใหม่' : 'Retake')}</button><button type="button" className="review-confirm" onClick={() => void confirmRound()}>{th ? 'ยืนยันจบรอบ' : 'Finish round'}</button></div></div> : (captureError || captureNotice || !storageReady) && <div className={`capture-feedback ${captureError ? 'has-error' : ''}`} role={captureError ? 'alert' : 'status'}>{captureError || captureNotice || (th ? 'เลือกโฟลเดอร์จัดเก็บใน Settings ก่อนเริ่ม' : 'Choose a storage folder in Settings before capturing.')}</div>}
         {reviewing && (roundPhotoIds.length > 0 || roundVideoId) && (!guestMode || roundShareUrl) && <div className="photo-cloud-share" role="status">{roundShareUrl ? <><span>{roundCloudUploaded ? (boothHosted ? (th ? 'ผลงานรอบนี้พร้อมให้แขกสแกน QR เพื่อโหลดแล้ว (ส่งจากเครื่องนี้)' : 'This round is ready for guests to scan and download (served from this computer).') : (th ? 'อัปโหลดผลงานรอบนี้ไปยังอัลบั้มส่วนตัวแล้ว' : 'This session is uploaded to its private album.')) : (th ? 'สแกนได้เลย — รูปกำลังอัปโหลดและจะขึ้นในหน้าเองเมื่อเน็ตพร้อม' : 'Scan now: photos are uploading and appear on the page by themselves.')}</span>{!roundCloudUploaded && !guestMode && <button type="button" onClick={() => void retryCloudUpload()} disabled={cloudSyncing}>{cloudSyncing ? (th ? 'กำลังอัปโหลด…' : 'Uploading…') : (th ? 'ลองอัปโหลดอีกครั้ง' : 'Retry upload')}</button>}<button type="button" onClick={() => void copyShareLink()}>{th ? 'คัดลอกลิงก์อัลบั้ม' : 'Copy private album link'} ↗</button>{receiptSettings.ready && !guestMode && <span className="receipt-print-controls"><button type="button" onClick={() => void printReceipt(roundSessionId, true)} disabled={receiptBusy}>{receiptBusy ? (th ? 'กำลังพิมพ์…' : 'Printing…') : (th ? `พิมพ์ใบเสร็จ QR × ${receiptCopies}` : `Print QR receipt × ${receiptCopies}`)}</button><button type="button" aria-label={th ? 'ลดจำนวนใบ' : 'Fewer slips'} onClick={() => setReceiptCopies(count => Math.max(1, count - 1))}>−</button><button type="button" aria-label={th ? 'เพิ่มจำนวนใบ' : 'More slips'} onClick={() => setReceiptCopies(count => Math.min(10, count + 1))}>+</button></span>}{shareQrDataUrl && <div className="private-album-qr"><img src={shareQrDataUrl} alt={th ? 'QR สำหรับเปิดอัลบั้มส่วนตัว' : 'QR code for this private album'} /><small>{th ? 'สแกนเพื่อดูและดาวน์โหลดภาพ/วิดีโอ' : 'Scan to view and download this session'}</small></div>}</> : cloudUnavailable ? <span>{th ? 'บันทึกในเครื่องแล้ว — แผนของคุณไม่รวมอัลบั้มออนไลน์' : 'Saved on this computer. Your plan does not include online albums.'}</span> : <><span>{th ? 'ผลงานอยู่ในเครื่องแล้ว — ยังอัปโหลดไม่ครบ' : 'Media is saved locally; cloud upload is incomplete.'}</span><button type="button" onClick={() => void retryCloudUpload()} disabled={cloudSyncing}>{cloudSyncing ? (th ? 'กำลังอัปโหลด…' : 'Uploading…') : (th ? 'ลองอัปโหลดอีกครั้ง' : 'Retry upload')}</button></>}{captureNotice && <span>{captureNotice}</span>}</div>}
           <div className="event-session-panel"><span className="event-icon"><Icon name="calendar" /></span><div className="event-copy"><span className="panel-kicker">EVENT SESSION</span><strong>{activeEventName || (th ? 'เซสชันในเครื่อง' : 'Local photo session')}</strong><small>{storageReady ? (th ? `โฟลเดอร์: ${storageName}` : `Folder: ${storageName}`) : (th ? 'ยังไม่ได้เลือกโฟลเดอร์จัดเก็บ' : 'No photo folder selected')}</small></div><button className="icon-button folder-action" onClick={storageReady ? onOpenStorage : onOpenSettings} title={storageReady ? (th ? 'เปิดโฟลเดอร์ภาพ' : 'Open photo folder') : (th ? 'เลือกโฟลเดอร์ภาพ' : 'Choose a photo folder')} aria-label={storageReady ? (th ? 'เปิดโฟลเดอร์ภาพ' : 'Open photo folder') : (th ? 'เลือกโฟลเดอร์ภาพ' : 'Choose a photo folder')}><Icon name={storageReady ? 'folder' : 'settings'} /></button><span className={`storage-ready ${storageReady ? 'is-ready' : ''}`}><i />{storageReady ? (th ? 'บันทึกพร้อม' : 'READY TO SAVE') : (th ? 'ตั้งค่าพื้นที่' : 'SET STORAGE')}</span></div>
       </>}
