@@ -855,3 +855,29 @@ button { -webkit-tap-highlight-color: transparent }
 
 /* Thai text breaks when letters are spaced apart (vowel and tone marks drift away from their letters): no tracking on Thai, English decorations keep theirs. */
 :lang(th) *:not(:lang(en)) { letter-spacing: normal !important }
+
+/* Quick start: four big steps for a new operator */
+.quick-start { max-width: 860px; display: grid; gap: 18px }
+.quick-start h1 { margin: 6px 0 0; font-size: 34px }
+.qs-step { padding: 20px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel) }
+.qs-step h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; font-size: 22px }
+.qs-num { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #111; font-size: 18px; font-weight: 700 }
+.qs-done { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--green); font-size: var(--fs-lg); font-weight: 600 }
+.qs-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px }
+.qs-choices button { display: grid; gap: 4px; padding: 14px 16px; border: 2px solid var(--line-strong); border-radius: 12px; background: var(--raised); color: inherit; text-align: left; min-height: 56px }
+.qs-choices button.on { border-color: var(--gold) }
+.qs-choices small { color: var(--secondary) }
+.qs-create { display: flex; gap: 10px; flex-wrap: wrap }
+.qs-create input { flex: 1 1 260px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: #0a0a0a; color: var(--text); font-size: var(--fs-base) }
+.qs-note { margin: 0; color: var(--secondary); font-size: var(--fs-base); line-height: 1.6 }
+.qs-checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none }
+.qs-checks li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised) }
+.qs-checks li.ok .qs-mark { background: var(--green); color: #111 }
+.qs-checks li.bad { border-color: var(--red) }
+.qs-checks li.bad .qs-mark { background: var(--red); color: #111 }
+.qs-checks li.warn .qs-mark { background: #555; color: #eee }
+.qs-mark { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; font-weight: 700 }
+.qs-check-text { display: grid; gap: 2px; flex: 1; min-width: 0 }
+.qs-check-text small { color: var(--secondary) }
+.qs-go { min-height: 64px; padding: 0 40px; font-size: 22px; font-weight: 700 }
+.qs-go:disabled { opacity: .45 }

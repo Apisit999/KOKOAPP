@@ -54,6 +54,7 @@ const makeTemplate = (): Template => ({
   background: COLORS[0].value, frame: '#d6b36a', showDate: true, logo: '', overlay: '', videoOverlay: '', textLayers: [], videoTextLayers: [], imageLayers: [], videoImageLayers: []
 });
 
+export const loadSavedTemplates = () => loadTemplates();
 function loadTemplates(): Template[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(TEMPLATE_KEY) ?? '[]');
