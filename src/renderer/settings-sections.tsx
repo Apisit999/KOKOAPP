@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { guestPickFrameEnabled, setGuestPickFrameEnabled } from './templates';
+import { guestExtraShots, guestPickFrameEnabled, setGuestExtraShots, setGuestPickFrameEnabled } from './templates';
 import { AUTO_MODE_KEY, normalizeAutoMode, type AutoModeSettings as AutoModeSettingsValue } from '../shared/auto-mode';
 import QRCode from 'qrcode';
 import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus, TabletFrameStatus } from '../shared/contract';
@@ -97,6 +97,11 @@ export function AutoModeSettings({ th, onMessage }: { th: boolean; onMessage: (v
 export function GuestFramePickSettings({ th }: { th: boolean }) {
   const [on, setOn] = useState(() => guestPickFrameEnabled());
   return <section className="storage-settings"><div><strong>{th ? 'ให้แขกเลือกกรอบเองบนจอตู้' : 'Guests choose the frame on the booth screen'}</strong><p>{th ? 'ในโหมดแขก จะมีการ์ดกรอบทุกแบบที่คุณสร้างไว้ให้แขกแตะเลือกก่อนถ่าย ระหว่างถ่ายจะล็อกไว้ (ต้องมีเทมเพลตอย่างน้อย 2 แบบ)' : 'In guest mode, every frame you made is shown as a card the guest taps before shooting; it is locked during a round (needs at least 2 templates).'}</p></div><label className="audio-toggle"><input type="checkbox" checked={on} onChange={event => { setGuestPickFrameEnabled(event.target.checked); setOn(event.target.checked); }} /> <span>{th ? 'เปิด' : 'On'}</span></label></section>;
+}
+
+export function GuestExtraShotsSettings({ th }: { th: boolean }) {
+  const [extra, setExtra] = useState(() => guestExtraShots());
+  return <section className="storage-settings"><div><strong>{th ? 'ถ่ายเผื่อให้แขกเลือกภาพเอง' : 'Spare shots: guests choose their photos'}</strong><p>{th ? 'ถ่ายเกินจำนวนช่องในกรอบ แล้วให้แขกแตะเลือกภาพที่ชอบก่อนทำภาพประกอบ (เช่น กรอบ 3 ภาพ ถ่าย 5 เลือก 3) ภาพที่ไม่ได้เลือกยังอยู่ในคลังและใน QR ของแขก รวมไม่เกิน 6 ภาพต่อรอบ ใช้กับโหมดแขกที่เป็นภาพนิ่ง' : 'Take more photos than the frame has boxes, then the guest taps the ones to keep (e.g. 3-box frame: shoot 5, pick 3). Unchosen photos stay in the library and the guest QR. At most 6 photos per round. Guest mode, still photos only.'}</p></div><label>{th ? 'ภาพเผื่อ' : 'Spare shots'}<select value={extra} onChange={event => { const value = Number(event.target.value); setGuestExtraShots(value); setExtra(value); }}><option value={0}>{th ? 'ไม่ใช้' : 'Off'}</option><option value={1}>+1</option><option value={2}>+2</option></select></label></section>;
 }
 
 export function TabletFrameSettings({ th, onMessage }: { th: boolean; onMessage: (value: string) => void }) {

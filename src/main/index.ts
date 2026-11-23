@@ -1384,7 +1384,8 @@ app.on('ready', () => {
     const template = validateCaptureTemplate(templateValue);
     const mediaMode = mediaModeValue === undefined ? 'photo' : mediaModeValue;
     if (mediaMode !== 'photo' && mediaMode !== 'video') throw new Error('Invalid capture mode');
-    if (mediaMode === 'photo' && template && template.count !== photoCount) throw new Error('Capture count does not match the selected template');
+    // Extra shots (guests choose which photos to keep) may exceed the template's boxes but never fall short of them.
+    if (mediaMode === 'photo' && template && (typeof photoCount !== 'number' || photoCount < template.count)) throw new Error('Capture count does not match the selected template');
     const session = captureSessions().start(events().active()?.id ?? null, template);
     try {
       const authorizationId = captureAuthorizations.begin(photoCount, session.eventId, Date.now(), session.id);

@@ -129,6 +129,11 @@ export const GUEST_PICK_FRAME_KEY = 'koko.guest-pick-frame.v1';
 export function guestPickFrameEnabled() { try { return localStorage.getItem(GUEST_PICK_FRAME_KEY) === 'on'; } catch { return false; } }
 export function setGuestPickFrameEnabled(on: boolean) { try { if (on) localStorage.setItem(GUEST_PICK_FRAME_KEY, 'on'); else localStorage.removeItem(GUEST_PICK_FRAME_KEY); } catch { /* private storage full: stays off */ } }
 
+/** Spare shots per round (0-2): the guest takes extra photos and chooses which ones go into the frame. */
+export const GUEST_EXTRA_SHOTS_KEY = 'koko.guest-extra-shots.v1';
+export function guestExtraShots(): number { try { const value = Number(localStorage.getItem(GUEST_EXTRA_SHOTS_KEY)); return value === 1 || value === 2 ? value : 0; } catch { return 0; } }
+export function setGuestExtraShots(value: number) { try { if (value === 1 || value === 2) localStorage.setItem(GUEST_EXTRA_SHOTS_KEY, String(value)); else localStorage.removeItem(GUEST_EXTRA_SHOTS_KEY); } catch { /* stays 0 */ } }
+
 /** Big touch cards of the owner's saved frames, shown above the camera in guest mode. Locked while a round runs. */
 export function GuestFramePicker({ th, activeId, locked, onChoose }: { th: boolean; activeId: string | null; locked: boolean; onChoose: (template: GuestTemplate) => void }) {
   const templates = useMemo(() => loadTemplates(), []);

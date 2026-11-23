@@ -8,7 +8,9 @@ import { videoLooksLikeNoSignal } from './camera/no-signal-check';
 import { swapBackground } from './camera/background-swap';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
-import { drawComposition, printableSheet } from './templates';
+import { drawComposition, guestExtraShots, printableSheet } from './templates';
+import { GuestPhotoPicker } from './guest-photo-picker';
+import { defaultPick, shotsForRound } from '../shared/photo-pick';
 import { boomerangOrder, encodeGif, type GifFrame } from '../shared/gif-encoder';
 import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
 
@@ -63,6 +65,25 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   const [countdown, setCountdown] = useState(3);
   const [photoCount, setPhotoCount] = useState<number>(() => guestMode ? guestTemplate?.count ?? 1 : 1);
   const [captureMode, setCaptureMode] = useState<'photo' | 'video'>(() => guestMode && guestTemplate?.mediaMode === 'video' ? 'video' : 'photo');
+  // Guest mode with spare shots: take more photos than the frame has boxes, then the guest picks.
+  const shotCount = guestMode && guestTemplate && captureMode === 'photo' ? shotsForRound(photoCount, guestExtraShots()) : photoCount;
+  const [pick, setPick] = useState<{ shots: { id: string; url: string }[]; need: number } | null>(null);
+  const pickDoneRef = useRef<((ids: string[]) => void) | null>(null);
+  /** Shows the picker and waits for the guest; after 90 s (or if the staff cancels) it uses the first photos taken. */
+  async function askGuestPick(records: PhotoRecord[], need: number, signal: AbortSignal): Promise<PhotoRecord[]> {
+    const shots = await Promise.all(records.map(async record => ({ id: record.id, url: URL.createObjectURL(new Blob([Uint8Array.from((await window.koko.readPhoto(record.id)).jpegBytes)], { type: 'image/jpeg' })) })));
+    try {
+      const ids = await new Promise<string[]>((resolve, reject) => {
+        const finish = (value: string[]) => { window.clearTimeout(timer); signal.removeEventListener('abort', onAbort); pickDoneRef.current = null; resolve(value); };
+        const onAbort = () => { window.clearTimeout(timer); pickDoneRef.current = null; reject(new DOMException('Capture canceled', 'AbortError')); };
+        const timer = window.setTimeout(() => finish(defaultPick(records.map(record => record.id), need)), 90_000);
+        signal.addEventListener('abort', onAbort);
+        pickDoneRef.current = finish;
+        setPick({ shots, need });
+      });
+      return ids.map(id => records.find(record => record.id === id)).filter((record): record is PhotoRecord => Boolean(record));
+    } finally { setPick(null); shots.forEach(shot => URL.revokeObjectURL(shot.url)); }
+  }
   const previewVideoAspect = guestMode && captureMode === 'video' && guestTemplate?.videoAspect
     ? guestTemplate.videoAspect : cameraAspect && Number.isFinite(cameraAspect) ? cameraAspect : 16 / 9;
   const [videoDuration, setVideoDuration] = useState(10);
@@ -122,7 +143,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     const status: GuestDisplayPayload['status'] = reviewing ? 'review' : countdownValue !== null ? 'countdown' : capturing || recordingVideo ? 'capturing' : cameraState === 'ready' && !noSignal ? 'ready' : cameraState === 'connecting' || cameraState === 'searching' ? 'connecting' : 'disconnected';
     const message = reviewing
       ? roundCloudUploaded && roundShareUrl ? (th ? 'สแกน QR เพื่อรับภาพและวิดีโอ' : 'Scan the QR to receive your photos and videos') : (th ? 'กำลังเตรียมผลงาน กรุณารอสักครู่' : 'Preparing your captures. Please wait.')
-      : externalMode && capturing ? (th ? `กดชัตเตอร์ที่กล้องได้เลย ภาพที่ ${Math.max(captureProgress, 1)} จาก ${photoCount}` : `Press the shutter on the camera. Photo ${Math.max(captureProgress, 1)} of ${photoCount}`)
+      : externalMode && capturing ? (th ? `กดชัตเตอร์ที่กล้องได้เลย ภาพที่ ${Math.max(captureProgress, 1)} จาก ${shotCount}` : `Press the shutter on the camera. Photo ${Math.max(captureProgress, 1)} of ${photoCount}`)
       : cameraState === 'ready' && !noSignal ? (th ? 'พร้อมแล้ว เริ่มถ่ายได้เลย' : 'Ready when you are') : (th ? 'กรุณารอเจ้าหน้าที่ตรวจสอบกล้อง' : 'Please wait while the attendant checks the camera');
     guestDisplayPayloadRef.current = {
       language: th ? 'th' : 'en', eventName: activeEventName ?? '', status, mediaMode: captureMode,
@@ -355,7 +376,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     let sessionId = '';
     let sessionFinished = false;
     try {
-      const requestedCount = captureMode === 'photo' ? photoCount : 1;
+      const requestedCount = captureMode === 'photo' ? shotCount : 1;
       const grant = await window.koko.beginCapture(requestedCount, guestMode ? guestTemplate : null, captureMode);
       sessionId = grant.sessionId;
       roundSessionIdRef.current = grant.sessionId;
@@ -371,7 +392,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       }
       setCountdownValue(null);
       if (captureMode === 'photo') {
-        for (let index = 0; index < photoCount; index++) {
+        for (let index = 0; index < shotCount; index++) {
           if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
           setCaptureProgress(index + 1);
           // Every photo after the first gets its own countdown, so guests can change pose between shots.
@@ -539,10 +560,12 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       }
       await window.koko.completeCaptureSession(sessionId, 'review');
       sessionFinished = true;
-      if (guestMode && guestTemplate && roundRecords.length === guestTemplate.count) {
+      // Spare shots: the guest chooses which photos go into the frame; the others stay in the library and the QR gallery.
+      const composeRecords = guestMode && guestTemplate && roundRecords.length > guestTemplate.count ? await askGuestPick(roundRecords, guestTemplate.count, controller.signal) : roundRecords;
+      if (guestMode && guestTemplate && composeRecords.length === guestTemplate.count) {
         try {
           const canvas = document.createElement('canvas');
-          await drawComposition(canvas, roundRecords, guestTemplate, th);
+          await drawComposition(canvas, composeRecords, guestTemplate, th);
           const [blob, jpegBlob] = await Promise.all([
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not create the composed image')), 'image/png')),
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the composed image')), 'image/jpeg', 0.94))
@@ -799,7 +822,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         {showGrid && stream && <div className="composition-grid" aria-hidden="true"><i /><i /><i /><i /></div>}
         {stream && <span className="live-badge"><i /> LIVE</span>}
         {!stream && cameraState === 'connecting' && <div className="preview-loading" role="status"><span className="loading-mark">◌</span>{th ? 'กำลังเชื่อมต่อกล้อง…' : 'Connecting camera…'}</div>}
-        {countdownValue !== null && <div className="countdown-overlay" role="status">{countdownValue}{captureMode === 'photo' && photoCount > 1 && <small className="countdown-shot">{th ? `ภาพที่ ${Math.max(captureProgress, 1)}/${photoCount}` : `Photo ${Math.max(captureProgress, 1)}/${photoCount}`}</small>}</div>}
+        {countdownValue !== null && <div className="countdown-overlay" role="status">{countdownValue}{captureMode === 'photo' && shotCount > 1 && <small className="countdown-shot">{th ? `ภาพที่ ${Math.max(captureProgress, 1)}/${shotCount}` : `Photo ${Math.max(captureProgress, 1)}/${shotCount}`}</small>}</div>}{pick && <GuestPhotoPicker th={th} shots={pick.shots} need={pick.need} onDone={ids => pickDoneRef.current?.(ids)} />}
       </div>
       {onCapture && !stream && captureMode === 'photo' && <section className="sample-session-card"><div><strong>{th ? 'ทดลองโดยไม่ใช้กล้อง' : 'Try a sample session'}</strong><small>{th ? 'ใช้ภาพตัวอย่างในแอป เพื่อทดสอบการบันทึก เทมเพลต คลังภาพ และอัลบั้ม' : 'Use built-in sample portraits to try saving, templates, the library, and private albums.'}</small></div><button className="camera-secondary" type="button" onClick={() => void runSamplePhotoSession()} disabled={!storageReady || storageSpaceLow || capturing || reviewing}>{capturing ? (th ? 'กำลังบันทึกตัวอย่าง…' : 'Saving samples…') : (th ? `เริ่มตัวอย่าง ${guestMode && guestTemplate ? guestTemplate.count : photoCount} ภาพ` : `Preview ${guestMode && guestTemplate ? guestTemplate.count : photoCount} sample photo(s)`)}</button></section>}
       {onCapture && <>

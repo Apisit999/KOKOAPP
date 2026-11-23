@@ -81,7 +81,7 @@ function validRecord(value: unknown): value is CaptureSessionRecord {
     return typeof item.id === 'string' && UUID.test(item.id)
       && (item.eventId === null || (typeof item.eventId === 'string' && UUID.test(item.eventId)))
       && (item.template === null || validateCaptureTemplate(item.template) !== null)
-      && Array.isArray(item.photoIds) && item.photoIds.length <= 4 && item.photoIds.every(id => typeof id === 'string' && UUID.test(id))
+      && Array.isArray(item.photoIds) && item.photoIds.length <= 6 && item.photoIds.every(id => typeof id === 'string' && UUID.test(id))
       && new Set(item.photoIds).size === item.photoIds.length
       && (item.compositionPhotoId === undefined || (typeof item.compositionPhotoId === 'string' && UUID.test(item.compositionPhotoId) && !item.photoIds.includes(item.compositionPhotoId)))
       && (item.videoIds === undefined || (Array.isArray(item.videoIds) && item.videoIds.length <= 1 && item.videoIds.every(id => typeof id === 'string' && UUID.test(id)) && new Set(item.videoIds).size === item.videoIds.length))

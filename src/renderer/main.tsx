@@ -16,7 +16,7 @@ import { CaptureSessionsPage } from './sessions';
 import { CameraPanel } from './camera-panel';
 import { GuestDisplay } from './guest-display';
 import { cameraReadinessText, ReadinessItem, ReadinessChecklist, GuestPreviewPage } from './dashboard-parts';
-import { GuestGallerySettings, PhoneCameraSettings, FtpReceiverSettings, TabletFrameSettings, AutoModeSettings, CameraUsbSettings, CameraFolderWatchSettings, KokoMemorySettings, ReportProblem, GuestExitPinSettings, GuestFramePickSettings } from './settings-sections';
+import { GuestGallerySettings, PhoneCameraSettings, FtpReceiverSettings, TabletFrameSettings, AutoModeSettings, CameraUsbSettings, CameraFolderWatchSettings, KokoMemorySettings, ReportProblem, GuestExitPinSettings, GuestFramePickSettings, GuestExtraShotsSettings } from './settings-sections';
 import { ReceiptSettingsBlock } from './receipt';
 import { BoothStatusCard } from './booth-status';
 
@@ -455,6 +455,7 @@ function App() {
           <PhoneCameraSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <AutoModeSettings th={th} onMessage={setMessage} />
           <GuestFramePickSettings th={th} />
+          <GuestExtraShotsSettings th={th} />
           <TabletFrameSettings th={th} onMessage={setMessage} />
           <FtpReceiverSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <CameraUsbSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
