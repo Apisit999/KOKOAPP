@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { guestPickFrameEnabled, setGuestPickFrameEnabled } from './templates';
 import { AUTO_MODE_KEY, normalizeAutoMode, type AutoModeSettings as AutoModeSettingsValue } from '../shared/auto-mode';
 import QRCode from 'qrcode';
 import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus, TabletFrameStatus } from '../shared/contract';
@@ -91,6 +92,11 @@ export function AutoModeSettings({ th, onMessage }: { th: boolean; onMessage: (v
       <small>{th ? 'ต้องเลือกเทมเพลตสำหรับแขกไว้ และใช้โหมดแขก รูปจะพิมพ์เมื่อแขกกด “ยืนยันจบรอบ” หรือเมื่อหมดเวลา' : 'Choose a guest template and use guest mode. Printing happens when the guest taps Finish or the timer ends.'}</small>
     </>}
   </div></section>;
+}
+
+export function GuestFramePickSettings({ th }: { th: boolean }) {
+  const [on, setOn] = useState(() => guestPickFrameEnabled());
+  return <section className="storage-settings"><div><strong>{th ? 'ให้แขกเลือกกรอบเองบนจอตู้' : 'Guests choose the frame on the booth screen'}</strong><p>{th ? 'ในโหมดแขก จะมีการ์ดกรอบทุกแบบที่คุณสร้างไว้ให้แขกแตะเลือกก่อนถ่าย ระหว่างถ่ายจะล็อกไว้ (ต้องมีเทมเพลตอย่างน้อย 2 แบบ)' : 'In guest mode, every frame you made is shown as a card the guest taps before shooting; it is locked during a round (needs at least 2 templates).'}</p></div><label className="audio-toggle"><input type="checkbox" checked={on} onChange={event => { setGuestPickFrameEnabled(event.target.checked); setOn(event.target.checked); }} /> <span>{th ? 'เปิด' : 'On'}</span></label></section>;
 }
 
 export function TabletFrameSettings({ th, onMessage }: { th: boolean; onMessage: (value: string) => void }) {

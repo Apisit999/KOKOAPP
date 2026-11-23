@@ -827,3 +827,15 @@ button { -webkit-tap-highlight-color: transparent }
 .auto-mode-grid label:not(.audio-toggle), .storage-settings > div > label:not(.audio-toggle) { display: grid; gap: 4px; font-size: 13px }
 .green-screen-field { border: 1px solid rgba(214,179,106,.25); border-radius: 8px; padding: 10px 12px }
 .green-screen-preview { display: block; max-width: 100%; max-height: 120px; border-radius: 6px; margin: 6px 0; object-fit: cover }
+
+/* Guest frame picker (guest mode): large, calm touch cards */
+.guest-frame-picker { margin: 0 auto 18px; max-width: 1100px; width: 100% }
+.guest-frame-picker-title { margin: 0 0 12px; text-align: center; font-size: 22px; color: var(--text, #f5efe4) }
+.guest-frame-picker-row { display: flex; gap: 16px; overflow-x: auto; padding: 4px 4px 10px; justify-content: center; flex-wrap: wrap }
+.guest-frame-picker-row button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 150px; padding: 10px; border: 3px solid transparent; border-radius: 16px; background: var(--panel, #1b1b1b); color: inherit; font: inherit; cursor: pointer; min-height: 44px }
+.guest-frame-picker-row button.on { border-color: var(--gold, #d4b36a) }
+.guest-frame-picker-row button:disabled { opacity: .45; cursor: default }
+.guest-frame-picker-row img, .guest-frame-card { width: 120px; aspect-ratio: 2 / 3; object-fit: contain; border-radius: 8px; display: block }
+.guest-frame-card { border: 6px solid }
+.guest-frame-picker-row strong { font-size: 17px; line-height: 1.25 }
+.guest-frame-picker-row small { font-size: 15px; opacity: .75 }

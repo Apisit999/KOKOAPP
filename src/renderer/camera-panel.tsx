@@ -37,7 +37,7 @@ async function decodeSampleImage(blob: Blob): Promise<HTMLImageElement> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageReady = false, storageAvailableBytes = null, photos = [], onOpenPhoto, onDeletePhoto, onExportPhoto, onOpenStorage, onOpenGallery, onOpenSettings, onOpenPrint, onOpenGuestDisplay, guestDisplayActive = false, availableGuestDisplays = [], selectedGuestDisplayId = null, onSelectGuestDisplay, storageName = null, activeEventName = null, activeReceiptMessage = null, guestMode = false, guestTemplate = null }: {
+export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageReady = false, storageAvailableBytes = null, photos = [], onOpenPhoto, onDeletePhoto, onExportPhoto, onOpenStorage, onOpenGallery, onOpenSettings, onOpenPrint, onOpenGuestDisplay, guestDisplayActive = false, availableGuestDisplays = [], selectedGuestDisplayId = null, onSelectGuestDisplay, storageName = null, activeEventName = null, activeReceiptMessage = null, guestMode = false, guestTemplate = null, onBusyChange }: {
   th: boolean; onStatus?: (status: CameraStatus) => void; onCapture?: (photo: SavedPhoto) => void | Promise<void>; onVideoCapture?: (video: SavedVideo) => void | Promise<void>; storageReady?: boolean;
   storageAvailableBytes?: number | null;
   photos?: PhotoRecord[]; onOpenPhoto?: (photo: PhotoRecord) => void; onDeletePhoto?: (photo: PhotoRecord) => void;
@@ -45,7 +45,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   onOpenPrint?: () => void; onOpenGuestDisplay?: () => void; guestDisplayActive?: boolean;
   availableGuestDisplays?: Array<{ id: number; label: string; width: number; height: number }>;
   selectedGuestDisplayId?: number | null; onSelectGuestDisplay?: (displayId: number) => void;
-  storageName?: string | null; activeEventName?: string | null; activeReceiptMessage?: string | null; guestMode?: boolean; guestTemplate?: GuestTemplate | null;
+  storageName?: string | null; activeEventName?: string | null; activeReceiptMessage?: string | null; guestMode?: boolean; guestTemplate?: GuestTemplate | null; onBusyChange?: (busy: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const selectedIdRef = useRef('');
@@ -112,6 +112,9 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   const recorderRef = useRef<MediaRecorder | null>(null);
   const guestDisplayPayloadRef = useRef<GuestDisplayPayload>({ language: th ? 'th' : 'en', eventName: '', status: 'disconnected', mediaMode: 'photo', countdown: null, resultCount: 0, previewDataUrl: '', qrDataUrl: '', message: '' });
   useEffect(() => onStatus?.(cameraState), [cameraState, onStatus]);
+  // Tells the guest screen when a round is running, so the frame cannot change half way.
+  const roundBusy = capturing || recordingVideo || countdownValue !== null || reviewing;
+  useEffect(() => { onBusyChange?.(roundBusy); }, [roundBusy, onBusyChange]);
   useEffect(() => { if (guestMode) { setPhotoCount(guestTemplate?.count ?? 1); setCaptureMode(guestTemplate?.mediaMode === 'video' ? 'video' : 'photo'); setVideoDuration(guestTemplate?.mediaMode === 'video' ? guestTemplate.videoSeconds ?? 10 : 10); } }, [guestMode, guestTemplate]);
   // Guests should never have to find a "start camera" button: open the preview as soon as a camera is found.
   useEffect(() => { if (guestMode && cameraState === 'detected' && !stream) void connect(selectedIdRef.current || undefined); }, [guestMode, cameraState, stream]);

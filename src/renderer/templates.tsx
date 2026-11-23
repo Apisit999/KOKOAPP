@@ -124,6 +124,40 @@ export function publishTabletFrames() {
     })().catch(() => undefined);
   } catch { /* The chooser just shows the last list. */ }
 }
+/** Guests choose the frame themselves on the booth screen (guest mode). Off unless the owner turns it on in Settings. */
+export const GUEST_PICK_FRAME_KEY = 'koko.guest-pick-frame.v1';
+export function guestPickFrameEnabled() { try { return localStorage.getItem(GUEST_PICK_FRAME_KEY) === 'on'; } catch { return false; } }
+export function setGuestPickFrameEnabled(on: boolean) { try { if (on) localStorage.setItem(GUEST_PICK_FRAME_KEY, 'on'); else localStorage.removeItem(GUEST_PICK_FRAME_KEY); } catch { /* private storage full: stays off */ } }
+
+/** Big touch cards of the owner's saved frames, shown above the camera in guest mode. Locked while a round runs. */
+export function GuestFramePicker({ th, activeId, locked, onChoose }: { th: boolean; activeId: string | null; locked: boolean; onChoose: (template: GuestTemplate) => void }) {
+  const templates = useMemo(() => loadTemplates(), []);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      for (const item of templates) {
+        const url = await tabletPreview(item);
+        if (!alive) return;
+        if (url) setPreviews(current => ({ ...current, [item.id]: url }));
+      }
+    })();
+    return () => { alive = false; };
+  }, [templates]);
+  if (templates.length < 2) return null;
+  return <section className="guest-frame-picker" aria-label={th ? 'เลือกกรอบภาพ' : 'Choose your frame'}>
+    <p className="guest-frame-picker-title">{locked ? (th ? 'กำลังถ่าย… เปลี่ยนกรอบได้หลังจบรอบนี้' : 'Shooting… you can change the frame after this round') : (th ? 'แตะเลือกกรอบที่ชอบ' : 'Tap the frame you like')}</p>
+    <div className="guest-frame-picker-row">{templates.map(item => {
+      const on = item.id === activeId;
+      return <button key={item.id} type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={locked} onClick={() => { const chosen = chooseGuestTemplateById(item.id); if (chosen) { onChoose(chosen); publishTabletFrames(); } }}>
+        {previews[item.id] ? <img src={previews[item.id]} alt="" /> : <span className="guest-frame-card" style={{ background: item.background, borderColor: item.frame }} />}
+        <strong>{item.name}</strong>
+        <small>{item.mediaMode === 'video' ? (th ? 'วิดีโอ' : 'Video') : th ? `${item.count} ภาพ` : `${item.count} photo${item.count === 1 ? '' : 's'}`}</small>
+      </button>;
+    })}</div>
+  </section>;
+}
+
 /** A guest tapped a frame on the tablet: make it the guest template, like "use for guests" on the templates page. */
 export function chooseGuestTemplateById(id: string): GuestTemplate | null {
   const template = loadTemplates().find(item => item.id === id);
@@ -386,10 +420,11 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
       }
     } catch (error) { onMessage(error instanceof Error ? error.message : 'Could not import templates.'); }
   }
-  function saveTemplate() {
+  /** asNew: keep the one being edited and add a copy under a new id (presets reuse the current id, so plain save overwrote it). */
+  function saveTemplate(asNew = false) {
     const name = template.name.trim();
     if (!name) { onMessage(th ? 'กรุณาตั้งชื่อเทมเพลต' : 'Enter a name for this template.'); return; }
-    const entry = { ...template, id: template.id || crypto.randomUUID(), name };
+    const entry = { ...template, id: asNew || !template.id ? crypto.randomUUID() : template.id, name };
     const next = [...saved.filter(item => item.id !== entry.id), entry];
     if (persist(next)) { setTemplate(entry); onMessage(th ? 'บันทึกเทมเพลตแล้ว' : 'Template saved.'); }
   }
@@ -637,7 +672,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
         <TextLayersEditor onMessage={onMessage} title={th ? 'ข้อความบนวิดีโอ' : 'Video text layers'} layers={template.videoTextLayers ?? []} th={th} onChange={layers => update('videoTextLayers', layers)} />
         <ImageLayersEditor title={th ? 'สติกเกอร์วิดีโอ' : 'Video stickers'} layers={template.videoImageLayers ?? []} th={th} onUpload={file => uploadSticker(file, 'video-image')} onChange={layers => update('videoImageLayers', layers)} />
         </details>
-        <div className="template-actions">{printEnabled && <button className="camera-secondary" onClick={() => void printImage()} disabled={!complete || busy}>{th ? 'พิมพ์…' : 'Print…'}</button>}<button className="camera-secondary" onClick={saveTemplate}>{th ? 'บันทึกเทมเพลต' : 'Save template'}</button><button className="primary" onClick={() => void exportImage()} disabled={!complete || busy}>{busy ? (th ? 'กำลังส่งออก…' : 'Exporting…') : (th ? 'ส่งออก PNG' : 'Export PNG')}</button></div>
+        <div className="template-actions">{printEnabled && <button className="camera-secondary" onClick={() => void printImage()} disabled={!complete || busy}>{th ? 'พิมพ์…' : 'Print…'}</button>}<button className="camera-secondary" onClick={() => saveTemplate()}>{th ? 'บันทึกเทมเพลต' : 'Save template'}</button><button className="camera-secondary" onClick={() => saveTemplate(true)}>{th ? 'บันทึกเป็นเทมเพลตใหม่' : 'Save as new template'}</button><button className="primary" onClick={() => void exportImage()} disabled={!complete || busy}>{busy ? (th ? 'กำลังส่งออก…' : 'Exporting…') : (th ? 'ส่งออก PNG' : 'Export PNG')}</button></div>
       </section>
       <section className="template-workspace">
         <div className="template-preview template-print-area"><canvas ref={canvasRef} aria-label={th ? 'ตัวอย่างภาพประกอบ' : 'Composed image preview'} />{!complete && <div className="template-preview-empty">{th ? `เลือกภาพ ${template.count} ภาพเพื่อดูตัวอย่าง` : `Select ${template.count} photo${template.count > 1 ? 's' : ''} to preview`}</div>}</div>
