@@ -1,13 +1,14 @@
 :root {
   /* Design tokens (Phase 1): type scale */
-  --fs-3xs: 7px;
-  --fs-2xs: 8px;
-  --fs-xs: 9px;
-  --fs-sm: 10px;
-  --fs-md: 11px;
-  --fs-base: 12px;
-  --fs-lg: 13px;
-  --fs-xl: 14px;
+  /* Readable sizes for a booth operator standing at a screen: nothing below 11px, body text 16px. */
+  --fs-3xs: 11px;
+  --fs-2xs: 12px;
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-md: 15px;
+  --fs-base: 16px;
+  --fs-lg: 17px;
+  --fs-xl: 18px;
   /* Design tokens: recurring colours */
   --line-faint: rgba(255,255,255,.07);
   --line-soft: rgba(255,255,255,.08);
@@ -19,7 +20,7 @@
   --gold-a12: rgba(216,181,106,.12);
   --gold-a09: rgba(216,181,106,.09);
   --text-soft: #c7c4ba;
-  --text-dim: #77766f;
+  --text-dim: #a3a299;
   --sage: #8ea68e;
   --gold-pale: #d8c18f;
 }
@@ -36,7 +37,7 @@
   --gold-light: #f1d99b;
   --gold-muted: #9c8050;
   --text: #f2eee5;
-  --secondary: #a5a096;
+  --secondary: #c4bfb3;
   --border: rgba(216,181,106,.25);
   --green: #8ba88e;
   --red: #ca8178;
@@ -53,9 +54,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 24px 13px 16px; background: var(--sidebar); border-right: 1px solid rgba(255,255,255,.07) }
 .brand { display: flex; align-items: center; gap: 11px; color: var(--text); font-size: 17px; font-weight: 700; letter-spacing: .04em }
 .brand-button { padding: 5px 8px; border: 0; background: none; text-align: left }
-.brand small { display: block; margin-top: 4px; color: var(--secondary); font-size: var(--fs-2xs); letter-spacing: .24em }
+.brand small { display: block; margin-top: 4px; color: var(--secondary); font-size: var(--fs-2xs); letter-spacing: .08em }
 .brand-mark { display: grid; place-items: center; width: 37px; height: 37px; border: 1px solid var(--gold-muted); border-radius: 10px; color: var(--gold-light); font-family: 'Playfair Display', Georgia, serif; font-size: 22px }
-.side-label { margin: 36px 11px 10px; color: #696963; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .18em }
+.side-label { margin: 36px 11px 10px; color: #a3a299; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .18em }
 .sidebar nav { display: grid; gap: 4px; padding: 0 }
 .sidebar nav button, .sidebar-bottom>button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #aaa9a2; text-align: left; font-size: var(--fs-base) }
 .sidebar nav button:hover, .sidebar-bottom>button:hover { color: var(--text); background: rgba(255,255,255,.035) }
@@ -416,7 +417,7 @@ button { -webkit-tap-highlight-color: transparent }
 .setting-row { display: grid; gap: 8px; margin-top: 14px }
 .setting-row>span { color: #d0cbc0; font-size: var(--fs-md) }
 .audio-toggle { display:flex; align-items:center; gap:9px; color:#bcb6a9; font-size:var(--fs-md); cursor:pointer }.audio-toggle input { width:16px; height:16px; accent-color:#d8b56a }.audio-toggle small { color:#9c978c; font-size:var(--fs-sm) }
-.segmented-control { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 3px; border: 1px solid rgba(255,255,255,.11); border-radius: 7px; background: #0a0a0a }
+.segmented-control { display: grid; grid-template-columns: repeat(auto-fit,minmax(56px,1fr)); padding: 3px; border: 1px solid rgba(255,255,255,.11); border-radius: 7px; background: #0a0a0a }
 .segmented-control button { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 38px; padding: 4px 7px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #c8c3b7; font-size: var(--fs-lg); transition: border-color .14s,background .14s,color .14s }
 .segmented-control button:hover:not(:disabled) { color: var(--gold-light) }
 .segmented-control button.selected { border-color: rgba(244,217,154,.74); background: linear-gradient(160deg,rgba(216,181,106,.2),rgba(216,181,106,.09)); color: var(--gold-light); box-shadow: 0 0 0 1px rgba(216,181,106,.08) }
@@ -851,3 +852,6 @@ button { -webkit-tap-highlight-color: transparent }
 .guest-photo-picker-badge { position: absolute; top: 8px; left: 8px; min-width: 40px; height: 40px; padding: 0 10px; display: grid; place-items: center; border-radius: 20px; background: var(--gold, #d4b36a); color: #111; font-size: 22px; font-weight: 700 }
 .guest-photo-picker-done { min-width: 240px; min-height: 56px; padding: 0 28px; border: 0; border-radius: 28px; background: var(--gold, #d4b36a); color: #111; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer }
 .guest-photo-picker-done:disabled { opacity: .45; cursor: default }
+
+/* Thai text breaks when letters are spaced apart (vowel and tone marks drift away from their letters): no tracking on Thai, English decorations keep theirs. */
+:lang(th) *:not(:lang(en)) { letter-spacing: normal !important }

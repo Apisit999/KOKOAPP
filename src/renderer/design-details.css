@@ -311,10 +311,10 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 /* Preset chips at the top of the template editor. */
 .template-presets { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0 }
 .template-presets legend { padding: 0; margin-bottom: 8px; font-size: var(--fs-base); font-weight: 600 }
-.template-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.template-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px }
 .template-preset-grid button { display: grid; gap: 2px; min-height: 52px; padding: 8px 10px; text-align: left; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: transparent; color: inherit; cursor: pointer }
 .template-preset-grid button:hover { border-color: rgba(214,179,106,.5) }
 .template-preset-grid button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
 .template-preset-grid strong { font-size: var(--fs-lg); font-weight: 600 }
-.template-preset-grid small { color: #8d8c85; font-size: var(--fs-md) }
-.template-presets > small { color: #8d8c85; font-size: var(--fs-base); line-height: 1.5 }
+.template-preset-grid small { color: #b3b1a8; font-size: var(--fs-md) }
+.template-presets > small { color: #b3b1a8; font-size: var(--fs-base); line-height: 1.5 }
