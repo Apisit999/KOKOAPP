@@ -10,6 +10,7 @@ import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
 import { drawComposition, guestExtraShots, printableSheet } from './templates';
 import { GuestPhotoPicker } from './guest-photo-picker';
+import { ACCOUNT_SETTINGS_EVENT, savedCountdown } from './account-settings-apply';
 import { defaultPick, shotsForRound } from '../shared/photo-pick';
 import { boomerangOrder, encodeGif, type GifFrame } from '../shared/gif-encoder';
 import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
@@ -62,7 +63,9 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   const [externalSources, setExternalSources] = useState<{ usbReady: boolean; usbBusy: boolean; folder: boolean; phone: boolean }>({ usbReady: false, usbBusy: false, folder: false, phone: false });
   const externalQueueRef = useRef<SavedPhoto[]>([]);
   const externalWakeRef = useRef<(() => void) | null>(null);
-  const [countdown, setCountdown] = useState(3);
+  const [countdown, setCountdown] = useState(() => savedCountdown());
+  // The owner changed the booth settings on the website: take the new countdown, but never in the middle of a round.
+  useEffect(() => { const onApplied = () => { if (!capturingRef.current) setCountdown(savedCountdown()); }; window.addEventListener(ACCOUNT_SETTINGS_EVENT, onApplied); return () => window.removeEventListener(ACCOUNT_SETTINGS_EVENT, onApplied); }, []);
   const [photoCount, setPhotoCount] = useState<number>(() => guestMode ? guestTemplate?.count ?? 1 : 1);
   const [captureMode, setCaptureMode] = useState<'photo' | 'video'>(() => guestMode && guestTemplate?.mediaMode === 'video' ? 'video' : 'photo');
   // Guest mode with spare shots: take more photos than the frame has boxes, then the guest picks.

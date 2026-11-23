@@ -140,6 +140,8 @@ export type Bridge = {
   createEvent(value: { name: string; date: string | null; notes: string; receiptMessage?: string }): Promise<PhotoboothEvent>;
   updateEvent(id: string, value: { name: string; date: string | null; notes: string; receiptMessage?: string }): Promise<PhotoboothEvent>;
   deleteEvent(id: string): Promise<boolean>;
+  /** Booth settings of the linked account (cached copy when offline). Never throws. */
+  refreshAccountSettings(): Promise<{ settings: import('./account-settings').AccountSettings | null; source: 'server' | 'cache' | 'none' }>;
   listCloudAlbums(): Promise<{ clientEventId: string; name: string; date: string | null; photoCount: number; createdAt: string }[]>;
   useCloudAlbum(clientEventId: string): Promise<PhotoboothEvent | null>;
   setActiveEvent(id: string | null): Promise<PhotoboothEvent | null>;

@@ -117,6 +117,7 @@ const bridge: Bridge = {
   updateEvent: (id, value) => ipcRenderer.invoke('koko:events-update', id, value),
   deleteEvent: id => ipcRenderer.invoke('koko:events-delete', id),
   listCloudAlbums: () => ipcRenderer.invoke('koko:cloud-albums-list'),
+  refreshAccountSettings: () => ipcRenderer.invoke('koko:account-settings-refresh'),
   useCloudAlbum: clientEventId => ipcRenderer.invoke('koko:cloud-album-use', clientEventId),
   setActiveEvent: id => ipcRenderer.invoke('koko:events-set-active', id),
   getReceiptLogo: () => ipcRenderer.invoke('koko:receipt-logo-get'),

@@ -22,6 +22,7 @@ import { CaptureSessionStore, validateCaptureTemplate } from './services/capture
 import { LICENSE_API_BASE_URL, LICENSE_PRODUCT_ID, LICENSE_TRUSTED_KEYS, PHOTO_CLOUD_PUBLIC_BASE_URL } from './license-config';
 import { PhotoCloudClient } from './services/photo-cloud-client';
 import { StudioCloudClient, StudioCloudError } from './services/studio-cloud-client';
+import { AccountSettingsSync } from './services/account-settings-sync';
 import { retryPendingPhotoCloudUploads, shouldAutomaticallyUploadSession } from './services/photo-cloud-recovery';
 import { RetryBackoff } from './services/retry-backoff';
 import { deleteCaptureRound } from './services/capture-round-delete';
@@ -373,6 +374,8 @@ function photoCloud() {
   if (!photoCloudClient) photoCloudClient = new PhotoCloudClient(dataDir(), licenses(), PHOTO_CLOUD_PUBLIC_BASE_URL);
   return photoCloudClient;
 }
+let accountSettingsSync: AccountSettingsSync | null = null;
+function accountSettings() { return accountSettingsSync ??= new AccountSettingsSync(dataDir(), () => licenses().studioCloudCall('/v1/desktop/cloud/settings', {})); }
 function studioCloud() {
   if (!studioCloudClient) {
     studioCloudClient = new StudioCloudClient(dataDir(), { call: (route, payload) => licenses().studioCloudCall(route, payload) }, async (url, bytes, contentType) => {
@@ -1295,6 +1298,7 @@ app.on('ready', () => {
   });
   ipcMain.handle('koko:fonts-read', (event, id: unknown) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid font ID'); return fonts().read(id); });
   ipcMain.handle('koko:fonts-delete', (event, id: unknown) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid font ID'); return fonts().remove(id); });
+  ipcMain.handle('koko:account-settings-refresh', async event => { trusted(event); return accountSettings().refresh(); });
   ipcMain.handle('koko:cloud-albums-list', async event => { trusted(event); return studioCloud().listAlbums(); });
   ipcMain.handle('koko:cloud-album-use', async (event, clientEventId: unknown) => {
     trusted(event);

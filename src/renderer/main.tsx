@@ -9,6 +9,7 @@ import { AccountLinkCard } from './account-link-card';
 import { UpdateBanner } from './update-banner';
 import { TemplatesPage } from './templates';
 import { refreshFonts } from './fonts';
+import { syncAccountSettings } from './account-settings-apply';
 import { loadGuestTemplate, syncTemplatesMirror, publishTabletFrames, chooseGuestTemplateById, GuestFramePicker, guestPickFrameEnabled, type GuestTemplate } from './templates';
 import { EventsPage } from './events';
 import { cameraManager, PhotoThumb } from './ui-common';
@@ -114,6 +115,8 @@ function App() {
     const timer = window.setInterval(refresh, 1500);
     return () => { mounted = false; window.clearInterval(timer); };
   }, []);
+  // Booth settings chosen on the website (per account): on start, then every 5 minutes.
+  useEffect(() => { void syncAccountSettings(); const timer = window.setInterval(() => void syncAccountSettings(), 5 * 60_000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { window.koko.getStatus().then(next => { setStatus(next); if (next.guestModeActive) { setPage('studio'); setMode('guest'); } }).catch(() => setMessage('Unable to load app status')); }, []);
   useEffect(() => window.koko.onOperatorAccessRequest(() => { setPage('studio'); setMode('guest'); requestGuestExit(); }), []);
   useEffect(() => { window.koko.getPhotoStorageStatus().then(setPhotoStorage).catch(() => setMessage('Unable to load photo storage status')); }, []);
