@@ -359,3 +359,17 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
   .guest-camera-panel .capture-disc>span { width:144px; height:144px }
   .guest-camera-panel .capture-actions { font-size:22px }
 }
+
+/* Keyboard shortcut list (Settings card and the ? dialog). */
+.shortcut-list { display:grid; gap:16px }
+.shortcut-group h3 { margin:0 0 8px; font-size:var(--fs-md, 15px) }
+.shortcut-group dl { margin:0; display:grid; gap:8px }
+.shortcut-group dl>div { display:grid; grid-template-columns:minmax(180px, 260px) 1fr; gap:12px; align-items:start }
+.shortcut-group dt { display:flex; flex-wrap:wrap; gap:6px }
+.shortcut-group dd { margin:0; color:var(--secondary) }
+.shortcut-list kbd { display:inline-block; min-width:28px; padding:3px 8px; border:1px solid var(--border, #3a372f); border-bottom-width:2px; border-radius:6px; background:var(--raised, #181715); font:600 13px/1.4 var(--sans, sans-serif); text-align:center }
+.settings-shortcuts { padding:20px; border:1px solid var(--border-quiet, #2a2823); border-radius:12px; background:var(--panel, #121110) }
+.settings-shortcuts h2 { margin:0 0 14px; font-size:var(--fs-lg, 17px) }
+.shortcut-dialog { max-width:760px; padding:22px }
+.shortcut-dialog header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px }
+.shortcut-dialog h2 { margin:0 }
