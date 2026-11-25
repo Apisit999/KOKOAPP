@@ -881,3 +881,5 @@ button { -webkit-tap-highlight-color: transparent }
 .qs-check-text small { color: var(--secondary) }
 .qs-go { min-height: 64px; padding: 0 40px; font-size: 22px; font-weight: 700 }
 .qs-go:disabled { opacity: .45 }
+
+.sub-tabs { max-width: 420px; margin-bottom: 18px }
