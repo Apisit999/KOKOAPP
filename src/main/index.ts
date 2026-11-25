@@ -913,6 +913,12 @@ app.on('ready', () => {
     }
     return guestModeActive;
   });
+  ipcMain.handle('koko:fullscreen-toggle', event => {
+    trusted(event);
+    if (!mainWindow) return false;
+    mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    return mainWindow.isFullScreen();
+  });
   ipcMain.handle('koko:fullscreen', (event, value: unknown) => {
     trusted(event);
     if (typeof value !== 'boolean') throw new Error('Invalid fullscreen value');

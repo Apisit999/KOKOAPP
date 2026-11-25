@@ -58,6 +58,8 @@ export type Bridge = {
   setGuestModeActive(active: boolean): Promise<boolean>;
   onOperatorAccessRequest(listener: () => void): () => void;
   setFullscreen(value: boolean): Promise<boolean>;
+  /** Flip full screen on the main window and return the new state (the renderer cannot read it reliably). */
+  toggleFullscreen(): Promise<boolean>;
   listDisplays(): Promise<Array<{ id: number; label: string; width: number; height: number; primary: boolean; current: boolean }>>;
   openGuestDisplay(displayId?: number): Promise<boolean>;
   closeGuestDisplay(): Promise<boolean>;

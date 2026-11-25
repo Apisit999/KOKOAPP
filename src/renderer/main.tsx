@@ -212,7 +212,7 @@ function App() {
       if (isTypingTarget(event.target) || exitPromptOpen) return;
       if (mode === 'operator') {
         if ((event.key === '?' || event.key === 'F1') && !event.ctrlKey) { event.preventDefault(); setShortcutsOpen(true); return; }
-        if (event.key === 'F11') { event.preventDefault(); void window.koko.setFullscreen(!document.fullscreenElement && window.innerHeight < screen.height); return; }
+        if (event.key === 'F11') { event.preventDefault(); void window.koko.toggleFullscreen(); return; }
         if (event.ctrlKey && !event.shiftKey && !event.altKey && NAV_KEYS[event.code]) { event.preventDefault(); go(NAV_KEYS[event.code]); return; }
         if (event.ctrlKey && event.code === 'KeyG') { event.preventDefault(); void guest(); return; }
       }

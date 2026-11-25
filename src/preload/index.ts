@@ -14,6 +14,7 @@ const bridge: Bridge = {
     return () => ipcRenderer.removeListener('koko:operator-access-request', handler);
   },
   setFullscreen: value => ipcRenderer.invoke('koko:fullscreen', value),
+  toggleFullscreen: () => ipcRenderer.invoke('koko:fullscreen-toggle'),
   listDisplays: () => ipcRenderer.invoke('koko:display-list'),
   openGuestDisplay: displayId => ipcRenderer.invoke('koko:display-open', displayId),
   closeGuestDisplay: () => ipcRenderer.invoke('koko:display-close'),
