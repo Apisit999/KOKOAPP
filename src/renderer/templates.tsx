@@ -610,7 +610,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
   }
 
   return <>
-    <p className="eyebrow">KOKO / TEMPLATES</p>
+    <p className="eyebrow">{th ? 'KOKO / เทมเพลต' : 'KOKO / TEMPLATES'}</p>
     <h1>{printEnabled ? (th ? 'จัดภาพและพิมพ์' : 'Compose and print') : (th ? 'ออกแบบเทมเพลตภาพ' : 'Photo templates')}</h1>
     <p className="lead">{th ? 'เลือกภาพจากคลัง จัดวาง และส่งออกเป็นภาพ PNG ได้ทันที' : 'Choose photos from your library, arrange them, and export a finished PNG.'}{printEnabled ? (th ? ' หรือเปิดกล่องพิมพ์ของระบบ' : ' or open your system print dialog.') : ''}</p>
     <div className="template-layout">

@@ -803,6 +803,8 @@ function validGuestDisplayPayload(value: unknown): value is GuestDisplayPayload 
     && (!payload.qrDataUrl || /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(payload.qrDataUrl))
     && typeof payload.message === 'string' && payload.message.length <= 240;
 }
+// Date fields show day/month/year (Chromium takes the format from this locale, not from the page language).
+app.commandLine.appendSwitch('lang', 'en-GB');
 app.on('ready', () => {
   if (!hasSingleInstanceLock) return;
   registerAiProtocol();

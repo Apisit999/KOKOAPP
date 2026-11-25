@@ -60,7 +60,7 @@ export function EventsPage({ events, activeEventId, onRefresh, onMessage, th }: 
   function edit(item: EventListItem) { setEditingId(item.id); setForm({ name: item.name, date: item.date ?? '', notes: item.notes, receiptMessage: item.receiptMessage ?? '' }); }
 
   return <>
-    <p className="eyebrow">KOKO / EVENTS</p>
+    <p className="eyebrow">{th ? 'KOKO / งาน' : 'KOKO / EVENTS'}</p>
     <h1>{th ? 'จัดการ Event' : 'Events'}</h1>
     <p className="lead">{th ? 'สร้าง Event และเริ่มเซสชันเพื่อจัดกลุ่มภาพที่ถ่ายต่อจากนี้ ภาพเดิมจะไม่ถูกย้ายหรือเปลี่ยนแปลง' : 'Create an event and start its session to group future captures. Existing photo files stay untouched.'}</p>
     {activeEventId && <div className="active-event-banner"><span>●</span><div><strong>{th ? 'กำลังใช้งาน Event' : 'Active event session'}</strong><small>{events.find(item => item.id === activeEventId)?.name ?? ''}</small></div><button className="camera-secondary" onClick={() => void activate(null)}>{th ? 'จบเซสชัน' : 'End session'}</button></div>}
