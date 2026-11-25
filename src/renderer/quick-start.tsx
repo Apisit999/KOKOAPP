@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PhotoboothEventWithCount } from '../shared/contract';
 import type { CameraStatus } from './camera/camera-adapter';
 import { cameraReadinessText } from './dashboard-parts';
-import { GuestFramePicker, loadSavedTemplates, type GuestTemplate } from './templates';
+import { GuestFramePicker, QUICK_PRESETS, createTemplateFromPreset, loadSavedTemplates, type GuestTemplate } from './templates';
 import { Icon } from './icons';
 
 type Check = { id: string; label: string; ok: boolean; required: boolean; detail: string; fixLabel: string; fix: () => void };
@@ -67,7 +67,9 @@ export function QuickStart({ th, events, activeEventId, onRefreshEvents, onMessa
 
     <section className="qs-step" aria-labelledby="qs-2">
       <h2 id="qs-2"><span className="qs-num">2</span>{th ? 'เลือกกรอบภาพ' : 'Choose the frame'}{guestTemplate && <span className="qs-done"><Icon name="check" size={16} /> {guestTemplate.name}</span>}</h2>
-      {templates.length === 0 ? <p className="qs-note">{th ? 'ยังไม่มีเทมเพลต สร้างกรอบก่อน (เริ่มจากแบบสำเร็จรูปได้)' : 'No templates yet.'} <button type="button" className="camera-secondary" onClick={() => onGo('templates')}>{th ? 'สร้างเทมเพลต' : 'Create a template'}</button></p>
+      {templates.length === 0 ? <><p className="qs-note">{th ? 'เลือกกรอบสำเร็จรูปเพื่อเริ่มได้ทันที แก้ไขทีหลังได้ที่หน้าเทมเพลต' : 'Pick a ready-made frame to start now; edit it later in Templates.'}</p>
+        <div className="qs-choices" role="radiogroup" aria-label={th ? 'กรอบสำเร็จรูป' : 'Ready-made frames'}>{QUICK_PRESETS.map(preset => <button key={preset.id} type="button" role="radio" aria-checked={false} disabled={busy} onClick={() => { const made = createTemplateFromPreset(preset.id, th ? 'th' : 'en'); if (made) { onTemplateChosen(made); onMessage(th ? `ใช้กรอบ “${made.name}” แล้ว` : `Using “${made.name}”.`); } else onMessage(th ? 'สร้างกรอบไม่สำเร็จ' : 'Could not create the frame.'); }}><strong>{th ? preset.name.th : preset.name.en}</strong><small>{th ? `${preset.count} ภาพ` : `${preset.count} photo${preset.count === 1 ? '' : 's'}`}</small></button>)}</div>
+        <button type="button" className="camera-secondary" onClick={() => onGo('templates')}>{th ? 'ออกแบบกรอบเอง' : 'Design my own'}</button></>
         : templates.length === 1 ? <p className="qs-note">{th ? 'มี 1 เทมเพลต:' : 'One template:'} <strong>{templates[0].name}</strong> <button type="button" className="camera-secondary" onClick={() => onTemplateChosen(templates[0])}>{th ? 'ใช้เทมเพลตนี้' : 'Use it'}</button></p>
         : <GuestFramePicker th={th} activeId={guestTemplate?.id ?? null} locked={false} onChoose={onTemplateChosen} />}
     </section>

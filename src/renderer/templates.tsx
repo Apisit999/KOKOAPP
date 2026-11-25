@@ -55,6 +55,21 @@ const makeTemplate = (): Template => ({
 });
 
 export const loadSavedTemplates = () => loadTemplates();
+/** One click from the Start page: save a ready-made preset as a template, make it the guest frame, and return it. */
+export function createTemplateFromPreset(presetId: string, language: 'th' | 'en'): GuestTemplate | null {
+  const preset = TEMPLATE_PRESETS.find(item => item.id === presetId);
+  if (!preset) return null;
+  const entry: Template = { ...applyTemplatePreset(makeTemplate(), preset, language), id: crypto.randomUUID() };
+  try {
+    const serialized = JSON.stringify([...loadTemplates(), entry]);
+    localStorage.setItem(TEMPLATE_KEY, serialized);
+    localStorage.setItem(ACTIVE_TEMPLATE_KEY, entry.id);
+    void window.koko.saveTemplatesMirror(serialized).catch(() => undefined);
+  } catch { return null; }
+  publishTabletFrames();
+  return entry;
+}
+export const QUICK_PRESETS = TEMPLATE_PRESETS.slice(0, 6).map(preset => ({ id: preset.id, name: preset.name, count: preset.count }));
 function loadTemplates(): Template[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(TEMPLATE_KEY) ?? '[]');
