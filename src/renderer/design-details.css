@@ -320,12 +320,12 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .template-presets > small { color: #b3b1a8; font-size: var(--fs-base); line-height: 1.5 }
 
 /* Guest screen: fit one screen without scrolling, bigger call-to-action, no operator status. */
-.guest-capture { min-height:100vh; display:flex; flex-direction:column }
+.guest-capture { margin-top:0; margin-bottom:0; padding:12px 0; box-sizing:border-box; min-height:100vh; display:flex; flex-direction:column }
 .guest-heading { padding:12px 0 6px }
 .guest-heading h1 { font-size:clamp(28px, 3.4vw, 44px) }
 .guest-invite { font-size:clamp(16px, 1.6vw, 20px) }
 .guest-camera-panel .camera-selector-row { display:none }
-.guest-camera-panel .camera-preview { max-height:calc(100vh - 480px); min-height:240px }
+.guest-camera-panel .camera-preview { max-height:calc(100vh - 520px); min-height:220px }
 .guest-camera-panel .capture-strip { grid-template-columns:minmax(0,1fr) 150px }
 .guest-camera-panel .capture-disc { width:128px; height:128px }
 .guest-camera-panel .capture-disc>span { width:100px; height:100px }
@@ -336,3 +336,5 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .guest-camera-panel.guest-reviewing .guest-composition img { width:auto; max-width:100%; max-height:50vh }
 .guest-camera-panel.guest-reviewing:has(.guest-composition) .guest-round-grid { display:none }
 .guest-capture:has(.guest-reviewing) .guest-invite { visibility:hidden }
+.guest-capture .guest-toolbar { padding-top:10px; padding-bottom:10px }
+.guest-camera-panel .strip-empty, .guest-camera-panel .capture-strip .empty-strip { min-height:0; padding:8px 12px }
