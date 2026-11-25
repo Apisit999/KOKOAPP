@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { machineHash } from './machine-id.ts';
 import { PERMANENT_CLOUD_CODES, StudioCloudError } from './studio-cloud-client.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -180,8 +181,9 @@ export class LicenseRuntime {
   }
   async claimFreeLicense(): Promise<LicenseSnapshot> {
     if (!this.isConfigured()) throw new Error('License service is not configured');
+    const machine = machineHash();
     const response = await this.request('/v1/desktop/licenses/free/claim', {
-      method: 'POST', body: JSON.stringify({ deviceId: this.getDeviceId(), productId: this.options.productId })
+      method: 'POST', body: JSON.stringify({ deviceId: this.getDeviceId(), productId: this.options.productId, ...(machine ? { machineHash: machine } : {}) })
     });
     const body: unknown = await this.readJson(response);
     if (!isObject(body) || !response.ok || typeof body.entitlement !== 'string') {
