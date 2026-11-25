@@ -341,3 +341,21 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .guest-camera-panel.guest-reviewing:has(.guest-composition) .camera-preview,
 .guest-camera-panel.guest-reviewing:has(.guest-composition) .capture-strip { display:none }
 .guest-camera-panel.guest-reviewing .guest-composition img { max-height:min(calc(100vh - 360px), 62vh) }
+
+/* Portrait tablet: content starts at the top, the camera fills the width, and the gold button sits big and
+   centred in the lower half (thumb reach) instead of a mostly empty "photos in this round" box. */
+@media (orientation: portrait) {
+  .guest-capture { justify-content:flex-start }
+  .guest-capture .guest-heading h1 { font-size:clamp(32px, 6vw, 52px) }
+  .guest-heading p.guest-invite { font-size:clamp(18px, 3vw, 24px); max-width:30ch; margin:0 auto; text-align:center }
+  .guest-camera-panel .capture-disc svg { width:48px; height:48px }
+  .guest-camera-panel:not(.guest-reviewing) .capture-strip { box-shadow:none; outline:0 }
+  .guest-capture .camera-panel, .guest-capture .studio-left { flex:1; display:flex; flex-direction:column; align-items:stretch; width:100% }
+  .guest-camera-panel:not(.guest-reviewing) .camera-preview { max-height:none; width:100% }
+  .guest-camera-panel:not(.guest-reviewing) .capture-strip { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; border:0; background:transparent }
+  .guest-camera-panel:not(.guest-reviewing) .capture-strip:has(.strip-empty) .strip-heading,
+  .guest-camera-panel:not(.guest-reviewing) .capture-strip .strip-empty { display:none }
+  .guest-camera-panel .capture-disc { width:180px; height:180px }
+  .guest-camera-panel .capture-disc>span { width:144px; height:144px }
+  .guest-camera-panel .capture-actions { font-size:22px }
+}
