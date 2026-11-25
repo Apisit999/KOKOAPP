@@ -720,7 +720,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   }
   const labels: Record<CameraStatus, string> = {
     searching: th ? 'กำลังค้นหากล้อง' : 'Searching for cameras',
-    detected: th ? 'พบกล้องแล้ว ยังไม่ได้เชื่อมต่อ' : 'Camera found, not connected',
+    detected: th ? 'พบกล้องแล้ว กด “เริ่มภาพตัวอย่าง”' : 'Camera found: press “Start preview”',
     'not-found': th ? 'ไม่พบกล้อง' : 'No camera found',
     connecting: th ? 'กำลังเชื่อมต่อกล้อง' : 'Connecting to camera',
     ready: th ? 'พร้อมใช้งาน' : 'Ready',
@@ -848,7 +848,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         {captureMode === 'photo' && <div className="setting-row"><span>{th ? 'จำนวนภาพ' : 'Photo count'}</span><div className="segmented-control" role="group" aria-label={th ? 'จำนวนภาพต่อชุด' : 'Photos per session'}>{[1, 2, 3, 4].map(count => <button key={count} type="button" className={photoCount === count ? 'selected' : ''} aria-pressed={photoCount === count} disabled={capturing} onClick={() => setPhotoCount(count)}>{count}<small>{th ? 'ภาพ' : count === 1 ? 'photo' : 'photos'}</small></button>)}</div></div>}
         {captureMode === 'video' && <div className="setting-row"><span>{th ? 'ความยาวคลิป' : 'Clip length'}</span><div className="segmented-control countdown-options" role="group" aria-label={th ? 'เลือกความยาววิดีโอ' : 'Choose video length'}>{[5, 10, 15].map(value => <button key={value} type="button" className={videoDuration === value ? 'selected' : ''} aria-pressed={videoDuration === value} disabled={capturing} onClick={() => setVideoDuration(value)}>{value}s</button>)}</div></div>}
         {captureMode === 'video' && <div className="setting-row"><span>{th ? 'เสียงไมโครโฟน' : 'Microphone audio'}</span><label className="audio-toggle"><input type="checkbox" checked={recordVideoAudio} disabled={capturing} onChange={event => setRecordVideoAudio(event.target.checked)} /><small>{recordVideoAudio ? (th ? 'บันทึกเสียงขณะอัดคลิป' : 'Include audio in recorded clips') : (th ? 'ปิดเสียงไมโครโฟน' : 'Record video without microphone audio')}</small></label></div>}
-        <div className="setting-row"><span>{th ? 'นับถอยหลัง' : 'Countdown'}</span><div className="segmented-control countdown-options" role="group" aria-label={th ? 'ตั้งเวลานับถอยหลัง' : 'Countdown timer'}>{[0, 3, 5, 10].map(value => <button key={value} type="button" className={countdown === value ? 'selected' : ''} aria-pressed={countdown === value} disabled={capturing} onClick={() => setCountdown(value)}>{value ? `${value}s` : 'OFF'}</button>)}</div></div>
+        <div className="setting-row"><span>{th ? 'นับถอยหลัง' : 'Countdown'}</span><div className="segmented-control countdown-options" role="group" aria-label={th ? 'ตั้งเวลานับถอยหลัง' : 'Countdown timer'}>{[0, 3, 5, 10].map(value => <button key={value} type="button" className={countdown === value ? 'selected' : ''} aria-pressed={countdown === value} disabled={capturing} onClick={() => setCountdown(value)}>{value ? (th ? `${value} วิ` : `${value}s`) : (th ? 'ไม่นับ' : 'Off')}</button>)}</div></div>
         {capturing && <button className="cancel-session" onClick={cancelSession}>{th ? 'ยกเลิกชุดถ่าย' : 'Cancel session'} <Icon name="close" size={14} /></button>}
       </section>
       <section className="control-section quick-actions"><div className="section-heading"><span className="panel-kicker">{th ? 'ทางลัด' : 'QUICK ACTIONS'}</span></div><div className="quick-action-grid">
