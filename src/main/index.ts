@@ -9,6 +9,7 @@ import { PhotoStore, validateStorageRoot, type PhotoRecord } from './services/ph
 import { VideoStore } from './services/video-store';
 import { FontStore, MAX_FONT_BYTES } from './services/font-store';
 import { normalizeSlideshowSettings, pickSlideshowPhotoIds } from '../shared/slideshow';
+import { APP_NAME, IS_BOX } from '../shared/edition';
 import { clampReceiptCopies, normalizeReceiptSettings } from '../shared/receipt-settings';
 import { buildReceipt, rasterFromRgba, RASTER_MAX_HEIGHT, RASTER_MAX_WIDTH, type ReceiptRaster } from './services/escpos-receipt';
 import { darkRatio, LOGO_INVERT_ABOVE, rgbaFromPremultipliedBgra } from '../shared/receipt-raster';
@@ -44,9 +45,12 @@ import { buildProblemReport } from '../shared/problem-report';
 import os from 'node:os';
 
 const stagingBuild = process.env.KOKO_BUILD_CHANNEL === 'staging';
-if (stagingBuild) {
-  app.setName('KOKO Studio Staging');
-  app.setPath('userData', path.join(app.getPath('appData'), 'KOKO Studio Staging'));
+// KOKO Box keeps its own data folder, so it never mixes licences or photos with KOKO Studio on the same computer.
+// An explicit --user-data-dir (support and tests) always wins.
+if ((stagingBuild || IS_BOX) && !app.commandLine.hasSwitch('user-data-dir')) {
+  const folder = `${APP_NAME}${stagingBuild ? ' Staging' : ''}`;
+  app.setName(folder);
+  app.setPath('userData', path.join(app.getPath('appData'), folder));
 }
 
 function handleSquirrelEvent(): boolean {
@@ -693,7 +697,7 @@ function status(): AppStatus {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 600,
-    backgroundColor: '#080808', title: 'KOKO Studio', show: false,
+    backgroundColor: '#080808', title: APP_NAME, show: false,
     icon: path.join(__dirname, '../../assets/koko-studio.png'),
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#080808', symbolColor: '#c9aa68', height: 40 } } : {}),
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
@@ -768,7 +772,7 @@ function createGuestDisplayWindow(displayId: number) {
   }
   guestDisplayWindow = new BrowserWindow({
     x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-    backgroundColor: '#080808', title: 'KOKO Studio · Guest Display', show: false,
+    backgroundColor: '#080808', title: `${APP_NAME} · Guest Display`, show: false,
     icon: path.join(__dirname, '../../assets/koko-studio.png'),
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#080808', symbolColor: '#c9aa68', height: 40 } } : {}),
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),

@@ -1,8 +1,10 @@
 const path = require('node:path');
 const stagingBuild = process.env.KOKO_BUILD_CHANNEL === 'staging';
-const appIdentifier = stagingBuild ? 'KOKOPhotoboothStaging' : 'KOKOPhotobooth';
-const executableName = stagingBuild ? 'KOKOStudioStaging' : 'KOKOPhotobooth';
-const appName = stagingBuild ? 'KOKO Studio Staging' : 'KOKO Studio';
+// KOKO_EDITION=box builds KOKO Box (the program inside the booth we sell); its names differ so it installs next to KOKO Studio.
+const boxBuild = process.env.KOKO_EDITION === 'box';
+const appIdentifier = (boxBuild ? 'KOKOBox' : 'KOKOPhotobooth') + (stagingBuild ? 'Staging' : '');
+const executableName = boxBuild ? (stagingBuild ? 'KOKOBoxStaging' : 'KOKOBox') : (stagingBuild ? 'KOKOStudioStaging' : 'KOKOPhotobooth');
+const appName = (boxBuild ? 'KOKO Box' : 'KOKO Studio') + (stagingBuild ? ' Staging' : '');
 // Windows code signing is OFF unless the signing machine sets KOKO_WINDOWS_SIGN_PARAMS (signtool arguments, see docs/CODE_SIGNING_TH.md).
 // Cloud certificates (Certum SimplySign, SSL.com eSigner, Sectigo) all end up as signtool parameters, so one switch covers them.
 const windowsSign = process.env.KOKO_WINDOWS_SIGN_PARAMS ? {
@@ -20,7 +22,7 @@ module.exports = {
     extraResource: [path.join(__dirname, 'assets', 'ai')],
     executableName,
     ...(windowsSign ? { windowsSign } : {}),
-    appBundleId: stagingBuild ? 'com.koko.studio.staging' : 'com.koko.studio',
+    appBundleId: `com.koko.${boxBuild ? 'box' : 'studio'}${stagingBuild ? '.staging' : ''}`,
     icon: path.join(__dirname, 'assets', 'koko-studio'),
     extendInfo: {
       NSCameraUsageDescription: 'KOKO Studio uses the camera to preview and capture event photos.',

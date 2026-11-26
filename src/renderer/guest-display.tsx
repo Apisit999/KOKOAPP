@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GuestDisplayPayload } from '../shared/contract';
 import { advanceSlideshow, DEFAULT_SLIDESHOW, slideshowShouldRun, type SlideshowState } from '../shared/slideshow';
+import { BRAND_SUBTITLE } from '../shared/edition';
 
 export function GuestDisplay() {
   const [payload, setPayload] = useState<GuestDisplayPayload>({ language: 'th', eventName: '', status: 'connecting', mediaMode: 'photo', countdown: null, resultCount: 0, previewDataUrl: '', qrDataUrl: '', message: 'กำลังเชื่อมต่อหน้าจอเจ้าหน้าที่' });
@@ -50,7 +51,7 @@ export function GuestDisplay() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, []);
   return <main className={`guest-display${slideshowOn ? ' guest-display-slideshow' : ''}`} lang={payload.language}>
-    <header className="koko-header-brand"><img src="./koko-studio-mark.png" alt="" /><div><span className="brand-wordmark" lang="en">KOKO</span><span className="brand-subtitle">STUDIO / PHOTOBOOTH</span></div><span className="guest-display-event">{payload.eventName}</span></header>
+    <header className="koko-header-brand"><img src="./koko-studio-mark.png" alt="" /><div><span className="brand-wordmark" lang="en">KOKO</span><span className="brand-subtitle">{BRAND_SUBTITLE}</span></div><span className="guest-display-event">{payload.eventName}</span></header>
     {slideshowOn && slide && <section className="guest-display-slides" aria-live="off"><img key={slide.id} className="guest-display-slide" src={slide.url} alt="" />{slide.latest && <span className="guest-display-latest">{th ? 'ภาพล่าสุด' : 'Latest'}</span>}</section>}
     <section className="guest-display-stage">
       {payload.previewDataUrl ? <img className="guest-display-preview" src={payload.previewDataUrl} alt={th ? 'ภาพสดจากกล้อง' : 'Live camera preview'} /> : <div className="guest-display-placeholder"><span>◉</span><p>{th ? 'เตรียมตัวให้พร้อม แล้วมาสร้างภาพที่ระลึกกัน' : 'Get ready to make a memory.'}</p></div>}
