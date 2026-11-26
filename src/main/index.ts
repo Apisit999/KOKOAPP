@@ -263,7 +263,7 @@ let photoCloudClient: PhotoCloudClient | null = null;
 let studioCloudClient: StudioCloudClient | null = null;
 let updateChecker: UpdateChecker | null = null;
 function updates() {
-  if (!updateChecker) updateChecker = new UpdateChecker({ apiBaseUrl: LICENSE_API_BASE_URL, currentVersion: app.getVersion(), channel: process.env.KOKO_UPDATE_CHANNEL === 'beta' ? 'beta' : 'stable', getDeviceId: () => licenses().getDeviceId() });
+  if (!updateChecker) updateChecker = new UpdateChecker({ apiBaseUrl: LICENSE_API_BASE_URL, currentVersion: app.getVersion(), channel: process.env.KOKO_UPDATE_CHANNEL === 'beta' ? 'beta' : 'stable', ...(IS_BOX ? { product: 'box' as const } : {}), getDeviceId: () => licenses().getDeviceId() });
   return updateChecker;
 }
 let kokoMemoryConnections: KokoMemoryConnectionStore | null = null;
