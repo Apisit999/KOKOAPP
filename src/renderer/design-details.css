@@ -381,3 +381,7 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .advanced-settings .storage-settings select { box-sizing:border-box; width:100%; max-width:520px; min-height:40px; padding:8px 11px; border:1px solid var(--border); border-radius:7px; background:var(--surface, #111); color:var(--text); font:inherit }
 .advanced-settings .storage-settings select { width:auto; min-width:110px }
 .advanced-settings .storage-settings input:disabled { opacity:.6 }
+
+/* Receipt block: same text sizes as the other settings cards (it borrowed the large capture-panel row style). */
+.receipt-settings .setting-row > span { font-size:var(--fs-base); font-weight:600 }
+.receipt-settings .segmented-control button { font-size:var(--fs-base); min-height:40px }
