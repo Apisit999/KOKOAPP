@@ -19,6 +19,8 @@ type Index = { schemaVersion: 1; events: Record<string, string>; uploaded: strin
 const SESSION_LINK_DAYS = 30;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export const MAX_CLOUD_PHOTO_BYTES = 25 * 1024 * 1024;
+/** Photos uploaded at the same time per round. The server allows 60 requests a minute per route per booth, so 3 keeps well under it. */
+const UPLOAD_CONCURRENCY = 3;
 const HEX32 = /^[0-9a-f]{32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Server answers that retrying cannot fix; the caller should stop and show a message instead of looping. */
@@ -163,12 +165,29 @@ export class StudioCloudClient {
     }
     if (!index.cloudReady) { index = { ...this.read(), cloudReady: true }; this.write(index); }
     await this.registerLocalShare(input.sessionId, serverEventId, input.photos.length);
-    let uploaded = 0;
     for (const photo of pending) {
+      if (!HEX32.test(photo.id.replace(/-/g, '')) || photo.bytes.byteLength < 1 || photo.bytes.byteLength > MAX_CLOUD_PHOTO_BYTES || (photo.kind === 'gif' && !isGif(photo.bytes))) throw new StudioCloudError('invalid_photo', true);
+    }
+    let uploaded = 0;
+    // Several photos at once: one slow upload no longer holds up the rest of the round.
+    // The first failure stops new uploads; photos already in flight finish, and the error is rethrown so the retry logic sees it.
+    let next = 0; let failure: unknown = null;
+    const worker = async () => {
+      while (failure === null && next < pending.length) {
+        const photo = pending[next++];
+        try { await this.uploadOne(photo, serverEventId!, input.sessionId); uploaded += 1; }
+        catch (error) { if (failure === null) failure = error; }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, pending.length) }, worker));
+    if (failure !== null) throw failure;
+    return { uploaded, skipped: input.photos.length - pending.length };
+  }
+
+  private async uploadOne(photo: StudioCloudPhoto, serverEventId: string, sessionId: string) {
       const photoId = photo.id.replace(/-/g, '');
-      if (!HEX32.test(photoId) || photo.bytes.byteLength < 1 || photo.bytes.byteLength > MAX_CLOUD_PHOTO_BYTES || (photo.kind === 'gif' && !isGif(photo.bytes))) throw new StudioCloudError('invalid_photo', true);
       const init = await this.send('/v1/desktop/cloud/photos/init', {
-        eventId: serverEventId, photoId, size: photo.bytes.byteLength, sha256: createHash('sha256').update(photo.bytes).digest('hex'), sessionId: input.sessionId, ...(photo.kind ? { kind: photo.kind } : {})
+        eventId: serverEventId, photoId, size: photo.bytes.byteLength, sha256: createHash('sha256').update(photo.bytes).digest('hex'), sessionId, ...(photo.kind ? { kind: photo.kind } : {})
       });
       if (!isObject(init)) throw new StudioCloudError('bad_response', false);
       if (init.alreadyUploaded !== true) {
@@ -179,9 +198,6 @@ export class StudioCloudClient {
       // Recorded only after the server confirmed it, so a crash in between just repeats a harmless init.
       const current = this.read();
       if (!current.uploaded.includes(photoId)) this.write({ ...current, uploaded: [...current.uploaded, photoId] });
-      uploaded += 1;
-    }
-    return { uploaded, skipped: input.photos.length - pending.length };
   }
 
   /** Tells the server about a link made on this PC, before its photos, so the guest page can show "uploading 1/4". */

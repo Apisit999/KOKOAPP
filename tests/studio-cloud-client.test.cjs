@@ -30,13 +30,29 @@ test('uploads a session: event once, then init, upload and confirm per photo', a
   const f = make();
   const result = await f.client.uploadSession(session([{ id: P1, bytes: bytes('one') }, { id: P2, bytes: bytes('two!') }]));
   assert.deepEqual(result, { uploaded: 2, skipped: 0 });
-  assert.deepEqual(f.calls.map(c => c.route.split('/').slice(-2).join('/')), ['cloud/events', 'photos/init', 'photos/confirm', 'photos/init', 'photos/confirm']);
+  // Photos go up in parallel, so only the event-first order and the per-photo init/confirm pairs are fixed.
+  const routes = f.calls.map(c => c.route.split('/').slice(-2).join('/'));
+  assert.equal(routes[0], 'cloud/events');
+  assert.deepEqual(routes.slice(1).sort(), ['photos/confirm', 'photos/confirm', 'photos/init', 'photos/init']);
+  for (const id of [P1, P2].map(p => p.replace(/-/g, ''))) assert.ok(f.calls.findIndex(c => c.route.endsWith('/init') && c.payload.photoId === id) < f.calls.findIndex(c => c.route.endsWith('/confirm') && c.payload.photoId === id));
   assert.equal(f.calls[0].payload.clientEventId, `session-${SESSION}`);
   assert.equal(f.calls[1].payload.photoId, P1.replace(/-/g, ''));
   assert.equal(f.calls[1].payload.size, 3);
   assert.match(f.calls[1].payload.sha256, /^[0-9a-f]{64}$/);
   assert.equal(f.puts.length, 2);
   assert.equal(f.client.isUploaded(P1), true);
+});
+
+test('several photos upload at the same time (at most 3), and all are recorded', async () => {
+  let active = 0, peak = 0;
+  const dir = mkdtempSync(path.join(tmpdir(), 'koko-cloud-'));
+  const api = { call: async route => route.endsWith('/events') ? { eventId: EVENT } : route.endsWith('/init') ? { alreadyUploaded: false, uploadUrl: 'https://upload.example.invalid/k' } : { status: 'ready' } };
+  const client = new StudioCloudClient(dir, api, async () => { active += 1; peak = Math.max(peak, active); await new Promise(r => setTimeout(r, 20)); active -= 1; });
+  const ids = [1, 2, 3, 4, 5].map(n => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`);
+  const result = await client.uploadSession(session(ids.map(id => ({ id, bytes: bytes(id) }))));
+  assert.deepEqual(result, { uploaded: 5, skipped: 0 });
+  assert.equal(peak, 3);
+  for (const id of ids) assert.equal(client.isUploaded(id), true);
 });
 
 test('a repeated session sends nothing; photos already confirmed are never uploaded twice', async () => {
