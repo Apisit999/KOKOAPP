@@ -182,7 +182,7 @@ export function ReceiptSettingsBlock({ th, event }: { th: boolean; event: Receip
     <div className="setting-row">
       <span>{th ? 'วิธีเชื่อมต่อ' : 'Connection'}</span>
       <div className="segmented-control" role="group" aria-label={th ? 'วิธีเชื่อมต่อ' : 'Connection'}>
-        {([['none', th ? 'ไม่ใช้' : 'Off'], ['windows', th ? 'USB / บลูทูธ (ใน Windows)' : 'USB / Bluetooth (Windows)'], ['network', th ? 'LAN / Wi-Fi' : 'LAN / Wi-Fi'], ['serial', th ? 'พอร์ต COM' : 'COM port']] as Array<[Kind, string]>).map(([value, label]) => <button key={value} type="button" className={kind === value ? 'selected' : ''} aria-pressed={kind === value} onClick={() => choose(value)}>{label}</button>)}
+        {([['none', th ? 'ไม่ใช้' : 'Off'], ['windows', th ? 'USB / บลูทูธ' : 'USB / Bluetooth'], ['network', th ? 'LAN / Wi-Fi' : 'LAN / Wi-Fi'], ['serial', th ? 'พอร์ต COM' : 'COM port']] as Array<[Kind, string]>).map(([value, label]) => <button key={value} type="button" className={kind === value ? 'selected' : ''} aria-pressed={kind === value} onClick={() => choose(value)}>{label}</button>)}
       </div>
     </div>
     <div className="setting-row"><span>{th ? 'โลโก้บนใบเสร็จ' : 'Receipt logo'}</span>

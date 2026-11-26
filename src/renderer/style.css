@@ -553,7 +553,7 @@ button { -webkit-tap-highlight-color: transparent }
 .sidebar nav { gap: 9px }
 .sidebar nav button { min-height: 52px; font-size: var(--fs-xl); border-radius: 11px }
 .workspace { border-left: 1px solid rgba(216,181,106,.35); border-radius: 34px 0 0 34px; background: linear-gradient(135deg,rgba(216,181,106,.035),transparent 25%),#080808 }
-.topbar { border-radius: 34px 0 0 0; height: 54px; background: transparent; border-bottom-color: rgba(216,181,106,.06) }
+.topbar { border-radius: 34px 0 0 0; height: 54px; background: rgba(8,8,8,.96); backdrop-filter: blur(8px); border-bottom-color: rgba(216,181,106,.06) }
 .studio-page { padding: 21px 28px 30px }
 .studio-heading { margin-bottom: 27px }
 .studio-heading h1 { font-size: clamp(42px,4vw,60px); letter-spacing: -.045em }
