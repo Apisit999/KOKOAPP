@@ -27,7 +27,7 @@ export function captureKeyAction(doc: Document): HTMLButtonElement | null {
 type Row = { keys: string[]; th: string; en: string };
 const GUEST_ROWS: Row[] = [
   { keys: ['Space', 'Enter', 'Page Down', 'F4', 'F5'], th: 'เริ่มถ่าย / กด “เสร็จแล้ว” หลังถ่าย (ใช้กับปุ่มกดไร้สาย รีโมตพรีเซนต์ ปุ่ม USB และแป้นเหยียบได้)', en: 'Start a round / press “Done” after a round (works with wireless buttons, presenters, USB buttons and foot pedals)' },
-  { keys: ['R', 'Backspace'], th: 'ถ่ายใหม่ (ตอนดูภาพหลังถ่าย)', en: 'Retake (on the review screen)' },
+  { keys: ['R', 'Backspace'], th: 'ถ่ายใหม่ (ตอนดูภาพหลังถ่าย เฉพาะโหมดแขก)', en: 'Retake (on the review screen, guest mode only)' },
   { keys: ['Esc'], th: 'ยกเลิกการถ่ายที่กำลังนับ / ออกจากโหมดแขก (ต้องใส่ PIN)', en: 'Cancel the countdown / leave guest mode (PIN required)' },
 ];
 const OPERATOR_ROWS: Row[] = [

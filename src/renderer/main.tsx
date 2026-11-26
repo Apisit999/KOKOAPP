@@ -218,7 +218,8 @@ function App() {
       }
       if (page !== 'studio' || shortcutsOpen || activePhoto) return;
       const capture = (CAPTURE_KEYS as readonly string[]).includes(event.code) || (event.key === 'Enter' && !event.code);
-      const retake = (RETAKE_KEYS as readonly string[]).includes(event.code);
+      // Retake keys only in guest mode: on the operator screen a stray Backspace/R must not throw away a round.
+      const retake = mode === 'guest' && (RETAKE_KEYS as readonly string[]).includes(event.code);
       if (!capture && !retake) return;
       // A held button or a bouncing switch repeats the key: one press = one action.
       if (event.repeat || Date.now() - lastKeyAt.current < 700) { event.preventDefault(); return; }
