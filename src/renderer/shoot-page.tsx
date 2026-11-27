@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PhotoRecord, SavedPhoto } from '../shared/contract';
+import QRCode from 'qrcode';
+import type { GuestDisplayPayload, PhotoRecord, SavedPhoto } from '../shared/contract';
+import { printGuestReceipt } from './receipt';
 import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
 import { cameraManager } from './ui-common';
 import { drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
@@ -15,7 +17,12 @@ const COUNTDOWN = 3;
 const loadAutoMode = () => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } };
 const photoTemplates = () => loadSavedTemplates().filter(t => (t.mediaMode ?? 'photo') === 'photo');
 
-export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpenPrinting }: { th: boolean; storageReady: boolean; onCapture: (photo: SavedPhoto) => Promise<void> | void; onOpenTemplates: () => void; onOpenPrinting: () => void }) {
+type Props = {
+  th: boolean; storageReady: boolean; onCapture: (photo: SavedPhoto) => Promise<void> | void; onOpenTemplates: () => void; onOpenPrinting: () => void;
+  eventName: string | null; receiptMessage: string | null; guestDisplayActive: boolean; onOpenGuestDisplay: () => void;
+};
+
+export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpenPrinting, eventName, receiptMessage, guestDisplayActive, onOpenGuestDisplay }: Props) {
   const t = (thai: string, english: string) => (th ? thai : english);
   const [step, setStep] = useState<Step>('frame');
   const [templates] = useState<GuestTemplate[]>(photoTemplates);
@@ -33,6 +40,9 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const [result, setResult] = useState<{ url: string; bytes: Uint8Array } | null>(null);
   const [copies, setCopies] = useState(1);
   const [printed, setPrinted] = useState(0);
+  const [sessionId, setSessionId] = useState('');
+  const [share, setShare] = useState<{ url: string; qr: string } | null>(null);
+  const [cloud, setCloud] = useState<'idle' | 'uploading' | 'done' | 'offline'>('idle');
   const video = useRef<HTMLVideoElement | null>(null);
   const shooting = useRef(false);
   const auto = loadAutoMode();
@@ -66,11 +76,47 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  // Guest display (second screen): live camera while shooting, the big countdown, the photo just taken, then the finished picture and its QR.
+  const reviewUrl = review?.url ?? '';
+  useEffect(() => {
+    if (!guestDisplayActive) return;
+    const base: GuestDisplayPayload = { language: th ? 'th' : 'en', eventName: eventName ?? '', status: 'ready', mediaMode: 'photo', countdown: null, resultCount: shots.filter(Boolean).length, previewDataUrl: '', qrDataUrl: '', message: '' };
+    const send = (payload: GuestDisplayPayload) => void window.koko.publishGuestDisplay(payload).catch(() => undefined);
+    const still = async (url: string) => {
+      const image = await createImageBitmap(await (await fetch(url)).blob());
+      const canvas = document.createElement('canvas'); const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+      canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+      canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
+      return canvas.toDataURL('image/jpeg', 0.8);
+    };
+    if (step === 'frame') { send({ ...base, message: t('รอสักครู่ ช่างภาพกำลังเตรียมกรอบรูป', 'One moment, the photographer is choosing the frame.') }); return; }
+    if (step === 'done') {
+      if (!result) return;
+      void still(result.url).then(preview => send({ ...base, status: 'review', previewDataUrl: preview, qrDataUrl: share?.qr ?? '', message: share ? '' : t('กำลังเตรียมลิงก์รับรูป…', 'Preparing your photo link…') }));
+      return;
+    }
+    if (reviewUrl) { void still(reviewUrl).then(preview => send({ ...base, status: 'capturing', previewDataUrl: preview, message: t('รูปนี้โอเคไหม?', 'How does this one look?') })); return; }
+    // Live camera, about 6 frames a second.
+    const v = video.current; const canvas = document.createElement('canvas'); canvas.width = 960; canvas.height = 540; const ctx = canvas.getContext('2d');
+    let busySend = false;
+    const timer = window.setInterval(() => {
+      if (!v || !ctx || busySend || !v.videoWidth) return;
+      busySend = true;
+      const scale = Math.min(canvas.width / v.videoWidth, canvas.height / v.videoHeight); const w = v.videoWidth * scale, h = v.videoHeight * scale;
+      ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(v, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h); ctx.restore();
+      send({ ...base, status: tick !== null ? 'countdown' : 'ready', countdown: tick, previewDataUrl: canvas.toDataURL('image/jpeg', 0.6), message: tick !== null ? '' : t(`รูปที่ ${current + 1} จาก ${shots.length}`, `Photo ${current + 1} of ${shots.length}`) });
+      busySend = false;
+    }, 160);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestDisplayActive, step, tick, reviewUrl, current, result, share, th, eventName]);
+
   const reset = useCallback(() => {
     setUrls(list => { list.forEach(u => u && URL.revokeObjectURL(u)); return []; });
     setReview(r => { if (r) URL.revokeObjectURL(r.url); return null; });
     setResult(r => { if (r) URL.revokeObjectURL(r.url); return null; });
-    setShots([]); setCurrent(0); setPrinted(0); setCopies(1); setMessage(''); setStep('frame');
+    setShots([]); setCurrent(0); setPrinted(0); setCopies(1); setMessage(''); setShare(null); setSessionId(''); setCloud('idle'); setStep('frame');
   }, []);
 
   function chooseFrame(item: GuestTemplate) {
@@ -120,15 +166,38 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
         try { await onCapture(saved); } catch { /* the photo is saved; the library refresh can catch up */ }
         records.push((await window.koko.readPhoto(saved.id)).photo);
       }
-      await window.koko.completeCaptureSession(grant.sessionId, 'confirmed').catch(() => undefined);
+      // A round goes capturing -> review -> confirmed; the guest link only opens once it is past capturing.
+      await window.koko.completeCaptureSession(grant.sessionId, 'review');
       const canvas = document.createElement('canvas');
       await drawComposition(canvas, records, template, th);
+      // The finished picture goes into the library and the guest's QR page too (not only on paper).
+      try { const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.94)); await window.koko.saveComposition(new Uint8Array(await jpeg.arrayBuffer()), grant.sessionId); } catch { setMessage(t('บันทึกรูปแล้ว แต่เก็บสำเนารูปที่จัดเสร็จไม่สำเร็จ', 'Photos saved, but the copy of the finished picture was not.')); }
+      await window.koko.completeCaptureSession(grant.sessionId, 'confirmed');
+      setSessionId(grant.sessionId); void uploadAndLink(grant.sessionId);
       const sheet = printableSheet(canvas, template, auto.stripTwoUp);
       const blob = await new Promise<Blob>((resolve, reject) => sheet.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/png'));
       setResult({ url: URL.createObjectURL(blob), bytes: new Uint8Array(await blob.arrayBuffer()) });
       setStep('done');
     } catch (error) { setMessage(error instanceof Error ? error.message : t('บันทึกรอบนี้ไม่สำเร็จ', 'Could not save this round.')); }
     finally { setBusy(false); }
+  }
+
+  /** Uploads the round (cloud plan or the booth's own gallery) and shows the guest link as a QR code. */
+  async function uploadAndLink(id: string) {
+    setCloud('uploading');
+    try {
+      const result = await window.koko.syncPhotoCloudSession(id);
+      if (result.shareUrl) {
+        setShare({ url: result.shareUrl, qr: await QRCode.toDataURL(result.shareUrl, { errorCorrectionLevel: 'M', margin: 1, width: 420 }) });
+        setCloud(result.mediaCount > 0 && result.uploadedCount === result.mediaCount ? 'done' : 'uploading');
+        void window.koko.getReceiptSettings().then(value => { if (value.autoPrint) void printReceipt(id); }).catch(() => undefined);
+      } else setCloud('offline');
+    } catch { setCloud('offline'); }
+  }
+  async function printReceipt(id = sessionId) {
+    if (!id) return;
+    try { await printGuestReceipt(id, { name: eventName, receiptMessage }, th); setMessage(t('พิมพ์ใบเสร็จ QR แล้ว', 'QR receipt printed.')); }
+    catch (error) { setMessage(error instanceof Error ? error.message : t('พิมพ์ใบเสร็จไม่สำเร็จ', 'Could not print the receipt.')); }
   }
 
   async function print() {
@@ -155,7 +224,8 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   });
 
   if (step === 'frame') return <section className="shoot-page">
-    <header className="shoot-head"><h1>{t('ถ่ายหน้างาน', 'On-site shoot')}</h1><p className="lead">{t('เลือกกรอบที่เตรียมไว้ แล้วเริ่มถ่ายทีละรูป', 'Pick a prepared frame, then shoot one photo at a time.')}</p></header>
+    <header className="shoot-head"><h1>{t('ถ่ายหน้างาน', 'On-site shoot')}</h1><p className="lead">{t('เลือกกรอบที่เตรียมไว้ แล้วเริ่มถ่ายทีละรูป', 'Pick a prepared frame, then shoot one photo at a time.')}</p>
+      <p className="shoot-display">{guestDisplayActive ? t('จอแขกเปิดอยู่: แขกจะเห็นกล้อง การนับถอยหลัง และ QR', 'Guest screen on: guests see the camera, the countdown and the QR.') : <button className="camera-secondary" onClick={onOpenGuestDisplay}>{t('เปิดจอแขก (จอที่สอง)', 'Open guest screen (second display)')}</button>}</p></header>
     {message && <p className="shoot-message" role="alert">{message}</p>}
     {templates.length === 0
       ? <div className="shoot-empty"><p>{t('ยังไม่มีกรอบรูป สร้างกรอบในหน้าเทมเพลตก่อน', 'No frames yet. Make one on the Templates page first.')}</p><button className="primary" onClick={onOpenTemplates}>{t('ไปหน้าเทมเพลต', 'Open Templates')}</button></div>
@@ -176,6 +246,10 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
         <button onClick={() => setCopies(c => Math.min(10, c + 1))} aria-label={t('เพิ่มจำนวน', 'More')}>+</button>
       </div>
       <button className="primary shoot-print-button" disabled={busy} onClick={() => void print()}>{busy ? t('กำลังส่งพิมพ์…', 'Sending…') : t(`พิมพ์ ${copies} ใบ`, `Print ${copies}`)}</button>
+      <div className="shoot-share">
+        {share ? <><img src={share.qr} alt={t('QR รับรูป', 'QR code for the photos')} /><div><b>{t('ให้แขกสแกนรับรูป', 'Guests scan to get the photos')}</b><small>{cloud === 'done' ? t('อัปโหลดครบแล้ว', 'All uploaded') : t('กำลังอัปโหลด…', 'Uploading…')}</small><button className="camera-secondary" onClick={() => void printReceipt()}>{t('พิมพ์ใบเสร็จ QR', 'Print QR receipt')}</button></div></>
+          : <p>{cloud === 'offline' ? t('ไม่มีลิงก์รับรูป (แพ็กเกจนี้ไม่มีอัลบั้มออนไลน์ หรือยังไม่ได้เปิดแกลเลอรีของแขก)', 'No guest link (no online album on this plan, or the guest gallery is off).') : t('กำลังเตรียมลิงก์รับรูป…', 'Preparing the guest link…')}</p>}
+      </div>
       {printed > 0 && <p className="shoot-printed">{t(`พิมพ์ไปแล้ว ${printed} ใบ`, `${printed} printed so far`)}</p>}
       {message && <p className="shoot-message" role="status">{message}</p>}
       <button className="camera-secondary" onClick={reset}>{t('เริ่มรอบใหม่', 'Start a new round')}</button>

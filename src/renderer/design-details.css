@@ -431,3 +431,9 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .shoot-print-button { min-height: 64px; font-size: 22px; }
 .shoot-printed { margin: 0; }
 @media (max-width: 900px) { .shoot-done { grid-template-columns: 1fr; } }
+.shoot-share { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--line-faint); border-radius: 14px; }
+.shoot-share img { width: 132px; height: 132px; background: #fff; border-radius: 8px; padding: 4px; }
+.shoot-share div { display: grid; gap: 6px; }
+.shoot-share small { color: var(--text-dim, #a3a299); }
+.shoot-share p { margin: 0; color: var(--text-dim, #a3a299); }
+.shoot-display { margin: 8px 0 0; color: var(--text-dim, #a3a299); }
