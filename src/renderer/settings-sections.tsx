@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { guestExtraShots, guestPickFrameEnabled, setGuestExtraShots, setGuestPickFrameEnabled } from './templates';
 import { AUTO_MODE_KEY, normalizeAutoMode, type AutoModeSettings as AutoModeSettingsValue } from '../shared/auto-mode';
 import QRCode from 'qrcode';
+import { eventPrinted, loadPrintLimits, resetEventPrints, savePrintLimits } from './print-limits-store';
+import type { PrintLimits } from '../shared/print-limits';
 import type { CameraFolderWatchStatus, CameraUsbStatus, GalleryCheck, GalleryInfo, KokoMemoryStatus, PhoneCameraStatus, FtpReceiverStatus, TabletFrameStatus } from '../shared/contract';
 
 export function GuestGallerySettings({ th, storageReady, onMessage }: { th: boolean; storageReady: boolean; onMessage: (value: string) => void }) {
@@ -91,6 +93,24 @@ export function AutoModeSettings({ th, onMessage }: { th: boolean; onMessage: (v
       <label>{th ? 'แสดงผลและ QR ให้แขกนานเท่าไรก่อนจบรอบเอง' : 'How long the result and QR stay before the round finishes'}<select value={auto.finishSeconds} onChange={event => save({ ...auto, finishSeconds: Number(event.target.value) as AutoModeSettingsValue['finishSeconds'] })}>{finishOptions.map(value => <option key={value} value={value}>{value === 0 ? (th ? 'ไม่จบเอง (รอแขกกด)' : 'Never (wait for a tap)') : (th ? `${value} วินาที` : `${value} seconds`)}</option>)}</select></label>
       <small>{th ? 'ต้องเลือกเทมเพลตสำหรับแขกไว้ และใช้โหมดแขก รูปจะพิมพ์เมื่อแขกกด “ยืนยันจบรอบ” หรือเมื่อหมดเวลา' : 'Choose a guest template and use guest mode. Printing happens when the guest taps Finish or the timer ends.'}</small>
     </>}
+  </div></section>;
+}
+
+/** Print limits: copies per round, prints per event, and whether guests pick their own number of copies. */
+export function PrintLimitsSettings({ th, activeEventId, activeEventName, onMessage }: { th: boolean; activeEventId: string | null; activeEventName: string | null; onMessage: (value: string) => void }) {
+  const [limits, setLimits] = useState<PrintLimits>(loadPrintLimits);
+  const [used, setUsed] = useState(() => eventPrinted(activeEventId));
+  useEffect(() => setUsed(eventPrinted(activeEventId)), [activeEventId]);
+  function save(next: PrintLimits) { try { savePrintLimits(next); setLimits(loadPrintLimits()); } catch { onMessage(th ? 'บันทึกการจำกัดการพิมพ์ไม่สำเร็จ' : 'Could not save print limits.'); } }
+  return <section className="storage-settings"><div><strong>{th ? 'จำกัดการพิมพ์' : 'Print limits'}</strong>
+    <p>{th ? 'คุมต้นทุนกระดาษ: จำนวนใบสูงสุดต่อรอบ (รวมพิมพ์ซ้ำ) และต่องาน ใช้ทั้งหน้าถ่ายหน้างานและโหมดแขก' : 'Keep paper costs in check: most copies per round (reprints included) and per event. Applies to on-site shooting and guest mode.'}</p>
+    <div className="auto-mode-grid">
+      <label>{th ? 'สูงสุดต่อรอบ' : 'Most per round'}<select value={limits.perRound} onChange={event => save({ ...limits, perRound: Number(event.target.value) })}>{[1, 2, 3, 4, 5, 6, 8, 10].map(value => <option key={value} value={value}>{th ? `${value} ใบ` : value}</option>)}</select></label>
+      <label>{th ? 'สูงสุดต่องาน (0 = ไม่จำกัด)' : 'Most per event (0 = no limit)'}<input type="number" min={0} max={100000} step={10} value={limits.perEvent} onChange={event => save({ ...limits, perEvent: Number(event.target.value) || 0 })} /></label>
+    </div>
+    <label className="audio-toggle"><input type="checkbox" checked={limits.guestChoose} onChange={event => save({ ...limits, guestChoose: event.target.checked })} /> <span>{th ? 'ให้แขกเลือกจำนวนใบเองบนจอ (โหมดแขก + โหมดอัตโนมัติ)' : 'Guests choose how many copies on screen (guest mode + auto mode)'}</span></label>
+    <small>{th ? `งาน "${activeEventName ?? 'ไม่ระบุงาน'}" พิมพ์ไปแล้ว ${used} ใบ${limits.perEvent ? ` จาก ${limits.perEvent}` : ''}` : `"${activeEventName ?? 'No event'}" has printed ${used}${limits.perEvent ? ` of ${limits.perEvent}` : ''}.`}</small>
+    {used > 0 && <button className="camera-secondary" onClick={() => { resetEventPrints(activeEventId); setUsed(0); }}>{th ? 'เริ่มนับใหม่สำหรับงานนี้' : 'Reset the count for this event'}</button>}
   </div></section>;
 }
 

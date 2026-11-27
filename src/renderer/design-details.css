@@ -502,3 +502,9 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .confirm-actions button { min-height: 60px; font-size: 20px; }
 .confirm-danger { background: #c0392b !important; color: #fff !important; }
+/* Guests choose their number of prints on the result screen. */
+.guest-copies { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 20px; }
+.guest-copies button { width: 56px; height: 56px; border-radius: 14px; border: 1px solid var(--gold-muted); background: rgba(255,255,255,.05); color: var(--text); font-size: 28px; cursor: pointer; }
+.guest-copies button:disabled { opacity: .35; }
+.guest-copies output { min-width: 40px; text-align: center; font-size: 34px; font-weight: 700; }
+.guest-copies-note { display: block; margin: 8px 0; color: var(--text-dim, #a3a299); }

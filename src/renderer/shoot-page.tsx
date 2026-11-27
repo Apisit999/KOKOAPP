@@ -7,6 +7,8 @@ import { cameraManager } from './ui-common';
 import { drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
 import { confirmDialog } from './touch';
+import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
+import { allowedCopies, printsLeft } from '../shared/print-limits';
 
 /**
  * On-site shooting, operator-driven: pick a prepared frame, press shoot, a 3-second countdown, look at the photo, keep it or
@@ -20,10 +22,10 @@ const photoTemplates = () => loadSavedTemplates().filter(t => (t.mediaMode ?? 'p
 
 type Props = {
   th: boolean; storageReady: boolean; onCapture: (photo: SavedPhoto) => Promise<void> | void; onOpenTemplates: () => void; onOpenPrinting: () => void;
-  eventName: string | null; receiptMessage: string | null; guestDisplayActive: boolean; onOpenGuestDisplay: () => void;
+  eventId: string | null; eventName: string | null; receiptMessage: string | null; guestDisplayActive: boolean; onOpenGuestDisplay: () => void;
 };
 
-export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpenPrinting, eventName, receiptMessage, guestDisplayActive, onOpenGuestDisplay }: Props) {
+export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpenPrinting, eventId, eventName, receiptMessage, guestDisplayActive, onOpenGuestDisplay }: Props) {
   const t = (thai: string, english: string) => (th ? thai : english);
   const [step, setStep] = useState<Step>('frame');
   const [templates] = useState<GuestTemplate[]>(photoTemplates);
@@ -48,6 +50,12 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const video = useRef<HTMLVideoElement | null>(null);
   const shooting = useRef(false);
   const auto = loadAutoMode();
+  const limits = loadPrintLimits();
+  const [eventUsed, setEventUsed] = useState(() => eventPrinted(eventId));
+  useEffect(() => setEventUsed(eventPrinted(eventId)), [eventId, step]);
+  const left = printsLeft(limits, printed, eventUsed);
+  // Keep the chosen number inside what is still allowed.
+  useEffect(() => { setCopies(c => Math.max(1, Math.min(c, Math.max(1, left)))); }, [left]);
 
   // Thumbnails of the prepared frames, drawn by the same code that makes the final picture.
   useEffect(() => {
@@ -215,11 +223,14 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
 
   async function print() {
     if (!result || busy) return;
+    const count = allowedCopies(limits, copies, printed, eventPrinted(eventId));
+    if (count < 1) { setMessage(t('พิมพ์ครบตามที่จำกัดไว้แล้ว', 'The print limit has been reached.')); return; }
     setBusy(true); setMessage('');
     try {
-      await window.koko.submitPrintImage(result.bytes, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies });
-      setPrinted(n => n + copies);
-      setMessage(t(`ส่งพิมพ์ ${copies} ใบแล้ว${auto.printerName ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${copies} ${copies === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
+      await window.koko.submitPrintImage(result.bytes, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies: count });
+      recordEventPrints(eventId, count); setEventUsed(eventPrinted(eventId));
+      setPrinted(n => n + count);
+      setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${auto.printerName ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
     } catch (error) { setMessage(error instanceof Error ? error.message : t('พิมพ์ไม่สำเร็จ', 'Printing failed.')); }
     finally { setBusy(false); }
   }
@@ -257,9 +268,10 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       <div className="shoot-copies" role="group" aria-label={t('จำนวนใบ', 'Copies')}>
         <button onClick={() => setCopies(c => Math.max(1, c - 1))} aria-label={t('ลดจำนวน', 'Fewer')}>−</button>
         <output aria-live="polite">{copies}<small>{t('ใบ', copies === 1 ? 'copy' : 'copies')}</small></output>
-        <button onClick={() => setCopies(c => Math.min(10, c + 1))} aria-label={t('เพิ่มจำนวน', 'More')}>+</button>
+        <button onClick={() => setCopies(c => Math.min(Math.max(1, left), c + 1))} disabled={copies >= left} aria-label={t('เพิ่มจำนวน', 'More')}>+</button>
       </div>
-      <button className="primary shoot-print-button" disabled={busy} onClick={() => void print()}>{busy ? t('กำลังส่งพิมพ์…', 'Sending…') : t(`พิมพ์ ${copies} ใบ`, `Print ${copies}`)}</button>
+      <button className="primary shoot-print-button" disabled={busy || left < 1} onClick={() => void print()}>{busy ? t('กำลังส่งพิมพ์…', 'Sending…') : left < 1 ? t('พิมพ์ครบตามที่จำกัดแล้ว', 'Print limit reached') : t(`พิมพ์ ${copies} ใบ`, `Print ${copies}`)}</button>
+      <p className="shoot-printer">{t(`รอบนี้พิมพ์ได้อีก ${left === Infinity ? '-' : left} ใบ`, `${left} more allowed this round`)}{limits.perEvent ? t(` · งานนี้ใช้ไป ${eventUsed}/${limits.perEvent}`, ` · event ${eventUsed}/${limits.perEvent}`) : ''}</p>
       <div className="shoot-share">
         {share ? <><img src={share.qr} alt={t('QR รับรูป', 'QR code for the photos')} /><div><b>{t('ให้แขกสแกนรับรูป', 'Guests scan to get the photos')}</b><small>{cloud === 'done' ? t('อัปโหลดครบแล้ว', 'All uploaded') : t('กำลังอัปโหลด…', 'Uploading…')}</small><button className="camera-secondary" onClick={() => void printReceipt()}>{t('พิมพ์ใบเสร็จ QR', 'Print QR receipt')}</button></div></>
           : <p>{cloud === 'offline' ? t('ไม่มีลิงก์รับรูป (แพ็กเกจนี้ไม่มีอัลบั้มออนไลน์ หรือยังไม่ได้เปิดแกลเลอรีของแขก)', 'No guest link (no online album on this plan, or the guest gallery is off).') : t('กำลังเตรียมลิงก์รับรูป…', 'Preparing the guest link…')}</p>}
