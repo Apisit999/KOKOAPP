@@ -31,7 +31,8 @@ export function normalizeReceiptPrinter(value: unknown): ReceiptPrinterConfig | 
     return typeof item.name === 'string' && item.name.length >= 1 && item.name.length <= 200 && !/[\u0000-\u001f]/.test(item.name) ? { kind: 'windows', name: item.name } : null;
   }
   if (item.kind === 'serial') {
-    if (typeof item.port !== 'string' || !/^COM\d{1,3}$/.test(item.port)) return null;
+    // A Windows COM port, or a macOS serial device (/dev/cu.*).
+    if (typeof item.port !== 'string' || !(/^COM\d{1,3}$/.test(item.port) || /^\/dev\/cu\.[A-Za-z0-9._-]{1,80}$/.test(item.port))) return null;
     const baud = SERIAL_BAUD_RATES.find(rate => rate === item.baud);
     return baud && baud !== 9600 ? { kind: 'serial', port: item.port, baud } : { kind: 'serial', port: item.port };
   }

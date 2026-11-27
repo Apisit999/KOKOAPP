@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import { Socket } from 'node:net';
 import { sendToNetworkPrinter } from './escpos-receipt.ts';
 import type { PrinterStatus, ReceiptPrinterConfig } from '../../shared/receipt-settings.ts';
@@ -8,11 +8,14 @@ export type { PrinterStatus, ReceiptPrinterConfig } from '../../shared/receipt-s
 /**
  * One way to reach any ESC/POS receipt printer, whatever the brand:
  *  - network:  LAN / Wi-Fi printers, raw port 9100 (no driver needed)
- *  - windows:  any printer installed in Windows (USB, Bluetooth, shared), sent as RAW bytes through the spooler
- *  - serial:   a COM port (RS-232, USB-serial, or a paired Bluetooth printer's "Outgoing" COM port)
+ *  - windows:  any printer installed in the system (USB, Bluetooth, shared), sent as RAW bytes: the Windows spooler, or CUPS (lp) on a Mac
+ *  - serial:   a COM port on Windows, a /dev/cu.* port on a Mac (RS-232, USB-serial, or a paired Bluetooth printer)
  * The receipt bytes are identical for all three; only the way they travel differs.
  */
-export type ExecFn = (file: string, args: string[], options: { input?: string; env?: Record<string, string>; timeoutMs: number }) => Promise<string>;
+export type ExecFn = (file: string, args: string[], options: { input?: string | Uint8Array; env?: Record<string, string>; timeoutMs: number }) => Promise<string>;
+const isMac = (platform: string) => platform === 'darwin';
+/** A Mac serial device, e.g. /dev/cu.usbserial-1410 or /dev/cu.Bluetooth-Printer. */
+const MAC_PORT = /^\/dev\/cu\.[A-Za-z0-9._-]{1,80}$/;
 
 const POWERSHELL = 'powershell.exe';
 const BASE_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-OutputFormat', 'Text'];
@@ -63,13 +66,16 @@ $bytes = [Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())
 
 const encodeScript = (script: string) => Buffer.from(script, 'utf16le').toString('base64');
 
-export async function sendToWindowsPrinter(name: string, bytes: Uint8Array, exec: ExecFn = defaultExec): Promise<void> {
+export async function sendToWindowsPrinter(name: string, bytes: Uint8Array, exec: ExecFn = defaultExec, platform: string = process.platform): Promise<void> {
   if (typeof name !== 'string' || name.length < 1 || name.length > 200 || /[\u0000-\u001f]/.test(name)) throw new Error('Invalid printer name');
+  // macOS: CUPS raw queue. Arguments go straight to lp (no shell), so the name cannot inject anything.
+  if (isMac(platform)) { await exec('lp', ['-d', name, '-o', 'raw', '-t', 'KOKO receipt'], { input: bytes, timeoutMs: 15000 }); return; }
   await exec(POWERSHELL, [...BASE_ARGS, '-EncodedCommand', encodeScript(RAW_SCRIPT)], { input: Buffer.from(bytes).toString('base64'), env: { KOKO_RECEIPT_PRINTER: name }, timeoutMs: 15000 });
 }
 
 /** Printers Windows knows about, for a pick-list in settings. */
-export async function listWindowsPrinters(exec: ExecFn = defaultExec): Promise<string[]> {
+export async function listWindowsPrinters(exec: ExecFn = defaultExec, platform: string = process.platform): Promise<string[]> {
+  if (isMac(platform)) return (await exec('lpstat', ['-e'], { timeoutMs: 10000 })).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const out = await exec(POWERSHELL, [...BASE_ARGS, '-Command', 'Get-Printer | Select-Object -ExpandProperty Name | ConvertTo-Json -Compress'], { timeoutMs: 10000 });
   const text = out.trim();
   if (!text) return [];
@@ -77,7 +83,8 @@ export async function listWindowsPrinters(exec: ExecFn = defaultExec): Promise<s
   return (Array.isArray(parsed) ? parsed : [parsed]).filter((item): item is string => typeof item === 'string');
 }
 
-export async function listSerialPorts(exec: ExecFn = defaultExec): Promise<string[]> {
+export async function listSerialPorts(exec: ExecFn = defaultExec, platform: string = process.platform, list: (dir: string) => Promise<string[]> = dir => readdir(dir)): Promise<string[]> {
+  if (isMac(platform)) return (await list('/dev')).filter(name => name.startsWith('cu.') && name !== 'cu.debug-console').map(name => `/dev/${name}`).filter(port => MAC_PORT.test(port)).sort();
   const out = await exec(POWERSHELL, [...BASE_ARGS, '-Command', "[System.IO.Ports.SerialPort]::GetPortNames() | ConvertTo-Json -Compress"], { timeoutMs: 10000 });
   const text = out.trim();
   if (!text) return [];
@@ -87,9 +94,16 @@ export async function listSerialPorts(exec: ExecFn = defaultExec): Promise<strin
 
 export type SerialWriter = (path: string, data: Uint8Array) => Promise<void>;
 
-export async function sendToSerialPrinter(port: string, bytes: Uint8Array, options: { baud?: number } = {}, exec: ExecFn = defaultExec, write: SerialWriter = (path, data) => writeFile(path, data)): Promise<void> {
-  if (!/^COM\d{1,3}$/.test(port)) throw new Error('Invalid COM port');
+export async function sendToSerialPrinter(port: string, bytes: Uint8Array, options: { baud?: number } = {}, exec: ExecFn = defaultExec, write: SerialWriter = (path, data) => writeFile(path, data), platform: string = process.platform): Promise<void> {
   const baud = options.baud ?? 9600;
+  if (isMac(platform)) {
+    if (!MAC_PORT.test(port)) throw new Error('Invalid serial port');
+    if (![1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].includes(baud)) throw new Error('Unsupported baud rate');
+    await exec('stty', ['-f', port, String(baud), 'cs8', '-cstopb', '-parenb'], { timeoutMs: 5000 });
+    await write(port, bytes);
+    return;
+  }
+  if (!/^COM\d{1,3}$/.test(port)) throw new Error('Invalid COM port');
   if (![1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].includes(baud)) throw new Error('Unsupported baud rate');
   await exec('mode.com', [port, `BAUD=${baud}`, 'PARITY=n', 'DATA=8', 'STOP=1'], { timeoutMs: 5000 });
   await write(`\\\\.\\${port}`, bytes);

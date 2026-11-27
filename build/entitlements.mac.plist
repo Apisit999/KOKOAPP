@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS hardened runtime entitlements for KOKO Studio (used only when the build is signed, see docs/MAC_BUILD_TH.md). -->
+<plist version="1.0">
+<dict>
+  <!-- Electron's JavaScript engine and the on-device AI (WebAssembly) need these under the hardened runtime. -->
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <!-- Camera and microphone for live view, photos and video. -->
+  <key>com.apple.security.device.camera</key><true/>
+  <key>com.apple.security.device.audio-input</key><true/>
+  <!-- USB receipt printers and serial ports. -->
+  <key>com.apple.security.device.usb</key><true/>
+  <key>com.apple.security.device.serial</key><true/>
+  <!-- Cloud upload, licence checks, and the booth's own guest gallery / phone camera / FTP receiver on the local network. -->
+  <key>com.apple.security.network.client</key><true/>
+  <key>com.apple.security.network.server</key><true/>
+</dict>
+</plist>

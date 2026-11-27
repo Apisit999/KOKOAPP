@@ -24,3 +24,25 @@ jobs:
         run: npm run typecheck
       - name: All tests (virtual printer, no camera or network needed)
         run: node --test tests/*.test.cjs
+  mac:
+    # macOS: proves the app still type-checks, passes the tests and packages as a Mac app (unsigned; signing needs the owner's Apple certificate).
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Tests that do not need Windows
+        run: node --test tests/*.test.cjs
+      - name: Package for Mac (Apple silicon and Intel)
+        run: npx electron-forge make --platform darwin --arch universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koko-studio-mac-unsigned
+          path: out/make/**/*.zip
+          retention-days: 7
