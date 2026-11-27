@@ -144,8 +144,9 @@ function writeGalleryConfig(config: GalleryConfig) {
   mkdirSync(dataDir(), { recursive: true });
   writeFileSync(galleryConfigFile(), JSON.stringify({ version: 1, ...config }), { encoding: 'utf8', mode: 0o600 });
 }
-function galleryPhotoIds(session: { photoIds: string[]; compositionPhotoId?: string | null }) {
-  return [...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...session.photoIds];
+function galleryPhotoIds(session: { photoIds: string[]; compositionPhotoId?: string | null; editedPhotoIds?: string[] }) {
+  // Framed picture first, then the edited copies (newest first), then the originals.
+  return [...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...[...(session.editedPhotoIds ?? [])].reverse(), ...session.photoIds];
 }
 /** Animated GIF / Boomerang clips of a round: they are shown in the guest gallery next to the photos (WebM clips are not). */
 function galleryGifIds(session: { videoIds?: string[] }): string[] {
@@ -155,7 +156,7 @@ function galleryGifIds(session: { videoIds?: string[] }): string[] {
   return session.videoIds.filter(id => { try { return store.getRecord(id)?.mimeType === 'image/gif'; } catch { return false; } });
 }
 /** Everything the gallery shows for a round, in order: photos first, then GIFs. */
-const galleryItemIds = (session: { photoIds: string[]; compositionPhotoId?: string | null; videoIds?: string[] }) => [...galleryPhotoIds(session), ...galleryGifIds(session)];
+const galleryItemIds = (session: { photoIds: string[]; compositionPhotoId?: string | null; editedPhotoIds?: string[]; videoIds?: string[] }) => [...galleryPhotoIds(session), ...galleryGifIds(session)];
 const guestGallery = new GuestGalleryServer({
   resolve: token => {
     const hit = galleryTokens().resolve(token);
@@ -346,7 +347,7 @@ async function drainKokoMemoryQueue(sessionId?: string) {
     for (const job of queue.dueJobs()) {
       if (sessionId && job.sessionId !== sessionId) continue;
       const sessionRecord = captureSessions().get(job.sessionId);
-      if (!sessionRecord || sessionRecord.status !== 'confirmed' || !sessionRecord.photoIds.includes(job.photoId) && sessionRecord.compositionPhotoId !== job.photoId) {
+      if (!sessionRecord || sessionRecord.status !== 'confirmed' || !sessionRecord.photoIds.includes(job.photoId) && sessionRecord.compositionPhotoId !== job.photoId && !(sessionRecord.editedPhotoIds ?? []).includes(job.photoId)) {
         queue.markFailed(job.id, 'Capture session is no longer confirmed; upload was stopped.', false);
         continue;
       }
@@ -392,7 +393,7 @@ async function uploadCaptureSessionToStudioCloud(sessionId: string, manual = fal
   const root = configuredPhotoRoot();
   if (!root) return;
   const event = session.eventId ? events().get(session.eventId) : null;
-  const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
+  const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])];
   const photos: { id: string; bytes: Uint8Array; kind?: 'gif' }[] = photoIds.filter(id => !studioCloud().isUploaded(id)).map(id => ({ id, bytes: getPhotoStore(root).readPhoto(id).bytes }));
   // Animated GIF / Boomerang clips go to the same album as the photos (WebM clips are not stored in the account yet).
   for (const id of galleryGifIds(session)) if (!studioCloud().isUploaded(id)) photos.push({ id, bytes: getVideoStore(root).read(id).bytes, kind: 'gif' });
@@ -431,7 +432,7 @@ async function uploadCaptureSessionToCloud(sessionId: string) {
     const eventName = session.eventId ? events().get(session.eventId)?.name : null;
     shareUrl = await photoCloud().createForSession(session.id, eventName || `Photo session ${new Date(session.createdAt).toLocaleString('en-GB')}`);
   }
-  const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
+  const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])];
   for (const photoId of photoIds) {
     if (!shouldAutomaticallyUploadSession(captureSessions().get(sessionId))) return;
     const photo = getPhotoStore(root).readPhoto(photoId);
@@ -1431,7 +1432,7 @@ app.on('ready', () => {
     if (!session) throw new Error('Capture session not found');
     const root = configuredPhotoRoot();
     if (!root) throw new Error('Photo storage is not configured');
-    const mediaCount = new Set([...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])]).size;
+    const mediaCount = new Set([...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])]).size;
     const videoCount = new Set(session.videoIds ?? []).size;
     const thai = readSettings().language === 'th';
     // The question is asked by the main process, not the page, so a script in the window cannot delete without a person clicking.
@@ -1514,7 +1515,7 @@ app.on('ready', () => {
     // Account cloud first: photos go to the customer's account and the guest gets a link to only this session.
     const accountShare = await syncSessionToStudioCloud(session.id);
     if (accountShare !== undefined) {
-      const accountPhotoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
+      const accountPhotoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])];
       const uploadedNow = accountPhotoIds.filter(id => studioCloud().isUploaded(id)).length;
       const videoCount = (session.videoIds ?? []).length;
       if (!event.sender.isDestroyed()) event.sender.send('koko:photo-cloud-progress', { sessionId: session.id, completed: accountPhotoIds.length + videoCount, total: accountPhotoIds.length + videoCount, uploadedCount: uploadedNow });
@@ -1539,7 +1540,7 @@ app.on('ready', () => {
     }
     const root = accountRoot;
     const videoIds = session.videoIds ?? [];
-    const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])];
+    const photoIds = [...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])];
     const mediaCount = photoIds.length + videoIds.length;
     let completed = 0;
     const sendProgress = () => {
@@ -1665,6 +1666,27 @@ app.on('ready', () => {
     captureSessions().attachComposition(session.id, photo.id);
     return { id: photo.id, width: photo.width, height: photo.height, byteLength: photo.byteLength, sha256: photo.sha256, savedAt: photo.savedAt,
       ...(photo.eventId ? { eventId: photo.eventId } : {}) };
+  });
+  // Edited copy of a library photo (after the event). The original is kept; the copy joins the photo's round, if any.
+  ipcMain.handle('koko:save-edited-photo', async (event, sourceValue: unknown, value: unknown) => {
+    trusted(event);
+    if (typeof sourceValue !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sourceValue)) throw new Error('Invalid photo ID');
+    if (!(value instanceof Uint8Array) || value.byteLength < 4 || value.byteLength > 40 * 1024 * 1024) throw new Error('Invalid edited photo size');
+    const root = configuredPhotoRoot();
+    if (!root) throw new Error('Choose a photo storage folder first');
+    const source = getPhotoStore(root).readPhoto(sourceValue).photo;
+    const bytes = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) throw new Error('Only complete JPEG photos can be saved');
+    const { width, height } = jpegDimensions(bytes);
+    const image = nativeImage.createFromBuffer(bytes);
+    const decodedSize = image.getSize();
+    if (image.isEmpty() || decodedSize.width !== width || decodedSize.height !== height) throw new Error('Invalid edited JPEG image');
+    const photo = await getPhotoStore(root).saveJpeg(bytes, width, height, source.eventId ?? null);
+    const session = captureSessions().findByPhoto(sourceValue);
+    let sessionId: string | null = null;
+    if (session && (session.status === 'review' || session.status === 'confirmed')) { captureSessions().addEditedPhoto(session.id, photo.id); sessionId = session.id; }
+    log('photo-edited', undefined, { sourceId: sourceValue, id: photo.id, sessionId: sessionId ?? '' });
+    return { photo: { id: photo.id, width: photo.width, height: photo.height, byteLength: photo.byteLength, sha256: photo.sha256, savedAt: photo.savedAt, ...(photo.eventId ? { eventId: photo.eventId } : {}) }, sessionId };
   });
   ipcMain.handle('koko:save-video', async (event, value: unknown, width: unknown, height: unknown, durationMs: unknown, authorizationId: unknown) => {
     trusted(event);

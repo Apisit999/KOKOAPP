@@ -6,6 +6,8 @@ import { countAllowed, isTemplateSize, type TemplateCount } from '../../shared/t
 
 type SessionIndex = { schemaVersion: 1; sessions: CaptureSessionRecord[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Most edited copies one round keeps. */
+export const MAX_EDITED = 20;
 const COLOR = /^#[0-9a-f]{6}$/i;
 function validPhotoSlot(value: unknown): value is { x: number; y: number; width: number; height: number } {
   if (!value || typeof value !== 'object') return false;
@@ -84,6 +86,7 @@ function validRecord(value: unknown): value is CaptureSessionRecord {
       && Array.isArray(item.photoIds) && item.photoIds.length <= 6 && item.photoIds.every(id => typeof id === 'string' && UUID.test(id))
       && new Set(item.photoIds).size === item.photoIds.length
       && (item.compositionPhotoId === undefined || (typeof item.compositionPhotoId === 'string' && UUID.test(item.compositionPhotoId) && !item.photoIds.includes(item.compositionPhotoId)))
+      && (item.editedPhotoIds === undefined || (Array.isArray(item.editedPhotoIds) && item.editedPhotoIds.length <= MAX_EDITED && item.editedPhotoIds.every(id => typeof id === 'string' && UUID.test(id) && !(item.photoIds as string[]).includes(id) && id !== item.compositionPhotoId) && new Set(item.editedPhotoIds).size === item.editedPhotoIds.length))
       && (item.videoIds === undefined || (Array.isArray(item.videoIds) && item.videoIds.length <= 1 && item.videoIds.every(id => typeof id === 'string' && UUID.test(id)) && new Set(item.videoIds).size === item.videoIds.length))
       && ['capturing', 'review', 'confirmed', 'interrupted', 'cancelled', 'retaken'].includes(item.status as string)
       && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
@@ -130,6 +133,26 @@ export class CaptureSessionStore {
     item.videoIds.push(videoId);
     item.updatedAt = new Date().toISOString();
     this.write(index);
+  }
+
+/** The round a photo belongs to (as an original, the framed picture or an edited copy), or null. */
+  findByPhoto(photoId: string) {
+    return this.read().sessions.find(session => session.photoIds.includes(photoId) || session.compositionPhotoId === photoId || (session.editedPhotoIds ?? []).includes(photoId)) ?? null;
+  }
+
+  /** Adds an edited copy to a finished round (review or confirmed). */
+  addEditedPhoto(sessionId: string, photoId: string) {
+    if (!UUID.test(sessionId) || !UUID.test(photoId)) throw new Error('Invalid edited photo');
+    const index = this.read();
+    const item = index.sessions.find(session => session.id === sessionId);
+    if (!item || (item.status !== 'review' && item.status !== 'confirmed')) throw new Error('Only a finished round can take edited photos');
+    item.editedPhotoIds ??= [];
+    if (item.editedPhotoIds.includes(photoId) || item.photoIds.includes(photoId) || item.compositionPhotoId === photoId) throw new Error('Photo is already in this round');
+    if (item.editedPhotoIds.length >= MAX_EDITED) throw new Error('This round already has ' + MAX_EDITED + ' edited photos');
+    item.editedPhotoIds.push(photoId);
+    item.updatedAt = new Date().toISOString();
+    this.write(index);
+    return item;
   }
 
   attachComposition(sessionId: string, photoId: string) {
@@ -182,6 +205,7 @@ export class CaptureSessionStore {
     item.status = 'cancelled';
     item.photoIds = [];
     delete item.compositionPhotoId;
+    delete item.editedPhotoIds;
     item.videoIds = [];
     item.updatedAt = new Date().toISOString();
     this.write(index);

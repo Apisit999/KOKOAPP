@@ -8,7 +8,7 @@ import { videoLooksLikeNoSignal } from './camera/no-signal-check';
 import { swapBackground } from './camera/background-swap';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
-import { drawComposition, guestExtraShots, printableSheet } from './templates';
+import { applyTemplateLook, drawComposition, guestExtraShots, printableSheet } from './templates';
 import { GuestPhotoPicker } from './guest-photo-picker';
 import { ACCOUNT_SETTINGS_EVENT, savedCountdown } from './account-settings-apply';
 import { defaultPick, shotsForRound } from '../shared/photo-pick';
@@ -424,6 +424,8 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
                 if (!swapped.swapped) setCaptureNotice(th ? 'ไม่พบคนในภาพ จึงบันทึกรูปต้นฉบับ' : 'Nobody was found in the photo, so the original was saved.');
               } catch { setCaptureNotice(th ? 'เปลี่ยนฉากหลังไม่สำเร็จ บันทึกรูปต้นฉบับแทน' : 'Could not swap the background; the original photo was saved instead.'); }
             }
+            // The template look (filter, LUT, Glam) goes onto the photo itself, so the single photos in the QR gallery match the framed picture.
+            if (guestMode && guestTemplate) { try { blob = await applyTemplateLook(blob, guestTemplate); } catch { /* keep the untouched photo */ } }
             const bytes = new Uint8Array(await blob.arrayBuffer());
             saved = await window.koko.savePhoto(bytes, grant.authorizationId);
           }
@@ -574,7 +576,8 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       if (guestMode && guestTemplate && composeRecords.length === guestTemplate.count) {
         try {
           const canvas = document.createElement('canvas');
-          await drawComposition(canvas, composeRecords, guestTemplate, th);
+          // Photos from the camera folder or USB arrive untouched, so only live-camera photos already carry the look.
+          await drawComposition(canvas, composeRecords, guestTemplate, th, { lookApplied: !externalMode });
           const [blob, jpegBlob] = await Promise.all([
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not create the composed image')), 'image/png')),
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the composed image')), 'image/jpeg', 0.94))

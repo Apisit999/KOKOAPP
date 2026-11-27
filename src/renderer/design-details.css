@@ -508,3 +508,16 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .guest-copies button:disabled { opacity: .35; }
 .guest-copies output { min-width: 40px; text-align: center; font-size: 34px; font-weight: 700; }
 .guest-copies-note { display: block; margin: 8px 0; color: var(--text-dim, #a3a299); }
+
+/* Photo editor (after the event): preview on the left, tools on the right. */
+.photo-editor { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; width: min(1200px, 94vw); max-height: 92vh; }
+.photo-editor-preview { display: grid; place-items: center; min-height: 0; background: #0b0b0b; border-radius: 12px; overflow: hidden; }
+.photo-editor-preview img { max-width: 100%; max-height: 84vh; object-fit: contain; }
+.photo-editor-tools { display: grid; gap: 12px; align-content: start; overflow: auto; padding-right: 4px; }
+.photo-editor-tools h2 { margin: 0; }
+.photo-editor-label { font-size: 14px; color: var(--text-dim, #a3a299); }
+.photo-editor-looks { flex-wrap: wrap; }
+.photo-editor-slider { display: grid; gap: 6px; font-size: 15px; }
+.photo-editor-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.photo-editor-row > button { flex: 1; }
+@media (max-width: 900px) { .photo-editor { grid-template-columns: 1fr; } }

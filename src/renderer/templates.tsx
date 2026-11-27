@@ -5,8 +5,7 @@ import { drawImageLayers, drawTextLayers, loadImageLayers, MAX_STICKER_BYTES, MA
 import { exportTemplateArchive, mergeTemplateArchive, parseTemplateArchiveWithFonts, type ArchiveFont } from './template-archive';
 import { detectOpenings, posterize, SUPPORTED_OPENING_COUNTS } from './frame-import';
 import { filterCss, isPhotoFilter, PHOTO_FILTERS, validGlam, type PhotoFilterId } from '../shared/photo-filter';
-import { applyLut } from '../shared/lut';
-import { applyGlam } from '../shared/glam';
+import { applyLookToRegion } from './look';
 import { importLut, listLuts, lutForFilter, removeLut } from './lut-store';
 import { allowedCounts, bestSizeFor, canvasSize, countAfterSizeChange, countAllowed, isTemplateSize, sizeInfo, TEMPLATE_SIZES, type TemplateCount, type TemplateSizeId } from '../shared/template-size';
 import { addFontFromBytes, base64ToBytes, bytesToBase64, ensureFonts, fontStack, importFontFiles, refreshFonts, removeFont, useFonts } from './fonts';
@@ -212,7 +211,28 @@ export function printableSheet(output: HTMLCanvasElement, template: Template, st
   return printable;
 }
 
-export async function drawComposition(canvas: HTMLCanvasElement, photos: PhotoRecord[], template: Template, language: boolean) {
+/** True when a template changes how photos look (colour filter, .cube LUT or Glam). */
+export const templateHasLook = (template: Template | null | undefined) => Boolean(template && (template.filter || validGlam(template.glam)));
+
+/**
+ * Applies the template look to one whole photo (used at capture, so the single photos match the framed picture).
+ * Returns the original blob when the template has no look.
+ */
+export async function applyTemplateLook(blob: Blob, template: Template | null | undefined): Promise<Blob> {
+  if (!template || !templateHasLook(template)) return blob;
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return blob;
+    context.drawImage(bitmap, 0, 0);
+    applyLookToRegion(context, 0, 0, canvas.width, canvas.height, { css: filterCss(template.filter), lut: lutForFilter(template.filter), glam: validGlam(template.glam) });
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => (value ? resolve(value) : reject(new Error('Could not encode the photo'))), 'image/jpeg', 0.93));
+  } finally { bitmap.close(); }
+}
+
+/** `lookApplied`: the photos already carry the template look (applied at capture), so it is not applied a second time. */
+export async function drawComposition(canvas: HTMLCanvasElement, photos: PhotoRecord[], template: Template, language: boolean, options: { lookApplied?: boolean } = {}) {
   await ensureFonts([template.fontId, ...(template.textLayers ?? []).map(layer => layer.fontId)]);
   const { width, height } = canvasSize(template.size, template.count);
   canvas.width = width;
@@ -245,27 +265,12 @@ export async function drawComposition(canvas: HTMLCanvasElement, photos: PhotoRe
       const cropH = box.h / scale;
       context.save();
       context.beginPath(); context.rect(box.x, box.y, box.w, box.h); context.clip();
-      context.filter = filterCss(template.filter);
       context.drawImage(bitmap, (bitmap.width - cropW) / 2, (bitmap.height - cropH) / 2, cropW, cropH, box.x, box.y, box.w, box.h);
       context.restore();
       // Imported .cube look and Glam skin smoothing work on the pixels of this window only.
-      const lut = lutForFilter(template.filter); const glam = validGlam(template.glam);
-      if (lut || glam) {
+      if (!options.lookApplied) {
         const x = Math.max(0, Math.floor(box.x)), y = Math.max(0, Math.floor(box.y)), w = Math.min(width - x, Math.ceil(box.w)), h = Math.min(height - y, Math.ceil(box.h));
-        if (w > 0 && h > 0) {
-          const pixels = context.getImageData(x, y, w, h);
-          if (glam) {
-            const soft = document.createElement('canvas'); soft.width = w; soft.height = h;
-            const softContext = soft.getContext('2d', { willReadFrequently: true });
-            if (softContext) {
-              softContext.filter = 'blur(' + Math.max(2, Math.round(Math.min(w, h) / 120)) + 'px)';
-              softContext.drawImage(canvas, x, y, w, h, 0, 0, w, h);
-              applyGlam(pixels.data, softContext.getImageData(0, 0, w, h).data, glam / 100);
-            }
-          }
-          if (lut) applyLut(pixels.data, lut);
-          context.putImageData(pixels, x, y);
-        }
+        applyLookToRegion(context, x, y, w, h, { css: filterCss(template.filter), lut: lutForFilter(template.filter), glam: validGlam(template.glam) });
       }
     });
   } finally { bitmaps.forEach(bitmap => bitmap.close()); }

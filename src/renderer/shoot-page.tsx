@@ -4,7 +4,7 @@ import type { GuestDisplayPayload, PhotoRecord, SavedPhoto } from '../shared/con
 import { printGuestReceipt } from './receipt';
 import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
 import { cameraManager } from './ui-common';
-import { drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
+import { applyTemplateLook, drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
 import { confirmDialog } from './touch';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
@@ -182,7 +182,9 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     try {
       const grant = await window.koko.beginCapture(template.count, template, 'photo');
       const records: PhotoRecord[] = [];
-      for (const blob of shots as Blob[]) {
+      for (const shot of shots as Blob[]) {
+        // The template look goes onto each photo before saving, so the photos in the cloud / QR page match the print.
+        let blob = shot; try { blob = await applyTemplateLook(shot, template); } catch { /* keep the untouched photo */ }
         const saved = await window.koko.savePhoto(new Uint8Array(await blob.arrayBuffer()), grant.authorizationId);
         try { await onCapture(saved); } catch { /* the photo is saved; the library refresh can catch up */ }
         records.push((await window.koko.readPhoto(saved.id)).photo);
@@ -190,7 +192,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       // A round goes capturing -> review -> confirmed; the guest link only opens once it is past capturing.
       await window.koko.completeCaptureSession(grant.sessionId, 'review');
       const canvas = document.createElement('canvas');
-      await drawComposition(canvas, records, template, th);
+      await drawComposition(canvas, records, template, th, { lookApplied: true });
       // The finished picture goes into the library and the guest's QR page too (not only on paper).
       try { const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.94)); await window.koko.saveComposition(new Uint8Array(await jpeg.arrayBuffer()), grant.sessionId); } catch { setMessage(t('บันทึกรูปแล้ว แต่เก็บสำเนารูปที่จัดเสร็จไม่สำเร็จ', 'Photos saved, but the copy of the finished picture was not.')); }
       await window.koko.completeCaptureSession(grant.sessionId, 'confirmed');

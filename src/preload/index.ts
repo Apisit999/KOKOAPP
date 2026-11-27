@@ -36,6 +36,7 @@ const bridge: Bridge = {
   cancelCapture: captureAuthorization => ipcRenderer.invoke('koko:cancel-capture', captureAuthorization),
   savePhoto: (jpegBytes, captureAuthorization) => ipcRenderer.invoke('koko:save-photo', jpegBytes, captureAuthorization),
   saveComposition: (jpegBytes, sessionId) => ipcRenderer.invoke('koko:save-composition', jpegBytes, sessionId),
+  saveEditedPhoto: (sourcePhotoId, jpegBytes) => ipcRenderer.invoke('koko:save-edited-photo', sourcePhotoId, jpegBytes),
   saveVideo: (webmBytes, width, height, durationMs, captureAuthorization) => ipcRenderer.invoke('koko:save-video', webmBytes, width, height, durationMs, captureAuthorization),
   readVideo: id => ipcRenderer.invoke('koko:read-video', id),
   exportVideo: id => ipcRenderer.invoke('koko:export-video', id),

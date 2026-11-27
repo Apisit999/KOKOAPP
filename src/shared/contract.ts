@@ -41,7 +41,7 @@ export type PhotoboothEventWithCount = PhotoboothEvent & { photoCount: number };
 export type CaptureTextLayer = { id: string; text: string; x: number; y: number; width: number; fontSize: number; color: string; align: 'left' | 'center' | 'right'; fontId?: string };
 export type CaptureImageLayer = { id: string; src: string; x: number; y: number; width: number; height: number };
 export type CaptureTemplateSnapshot = { id: string; name: string; fontId?: string; size?: TemplateSizeId; count: TemplateCount; title: string; footer: string; background: string; frame: string; showDate: boolean; overlay?: string; slots?: Array<{ x: number; y: number; width: number; height: number }>; textLayers?: CaptureTextLayer[]; videoFrame?: { x: number; y: number; width: number; height: number }; videoTextLayers?: CaptureTextLayer[]; imageLayers?: CaptureImageLayer[]; videoImageLayers?: CaptureImageLayer[] };
-export type CaptureSessionRecord = { id: string; eventId: string | null; template: CaptureTemplateSnapshot | null; photoIds: string[]; compositionPhotoId?: string; videoIds?: string[]; status: 'capturing' | 'review' | 'confirmed' | 'interrupted' | 'cancelled' | 'retaken'; createdAt: string; updatedAt: string };
+export type CaptureSessionRecord = { id: string; eventId: string | null; template: CaptureTemplateSnapshot | null; photoIds: string[]; compositionPhotoId?: string; /** Copies edited after the round (newest last). */ editedPhotoIds?: string[]; videoIds?: string[]; status: 'capturing' | 'review' | 'confirmed' | 'interrupted' | 'cancelled' | 'retaken'; createdAt: string; updatedAt: string };
 /** What staff need to see during an event: internet, photos waiting for the cloud, camera folder and receipt printer setup. */
 export type BoothStatus = {
   online: boolean;
@@ -77,6 +77,8 @@ export type Bridge = {
   cancelCapture(captureAuthorization: string): Promise<boolean>;
   savePhoto(jpegBytes: Uint8Array, captureAuthorization: string): Promise<SavedPhoto>;
   saveComposition(jpegBytes: Uint8Array, sessionId: string): Promise<SavedPhoto>;
+  /** Saves an edited copy of a library photo; when the photo belongs to a round the copy joins it (cloud, gallery, QR). */
+  saveEditedPhoto(sourcePhotoId: string, jpegBytes: Uint8Array): Promise<{ photo: SavedPhoto; sessionId: string | null }>;
   saveVideo(webmBytes: Uint8Array, width: number, height: number, durationMs: number, captureAuthorization: string): Promise<SavedVideo>;
   readVideo(id: string): Promise<{ video: VideoRecord; webmBytes: Uint8Array }>;
   exportVideo(id: string): Promise<boolean>;

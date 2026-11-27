@@ -10,7 +10,7 @@ export type RoundDeleteResult = { photos: number; videos: number; failed: string
  *  3. The round is marked as deleted only when every file is gone, so a half-finished delete can simply be run again.
  */
 export async function deleteCaptureRound(deps: {
-  session: Pick<CaptureSessionRecord, 'id' | 'status' | 'photoIds' | 'compositionPhotoId' | 'videoIds'>;
+  session: Pick<CaptureSessionRecord, 'id' | 'status' | 'photoIds' | 'compositionPhotoId' | 'editedPhotoIds' | 'videoIds'>;
   revokeLinks: () => Promise<void>;
   trashPhoto: (photoId: string) => Promise<boolean>;
   trashVideo: (videoId: string) => Promise<boolean>;
@@ -20,7 +20,7 @@ export async function deleteCaptureRound(deps: {
   if (session.status === 'capturing') throw new Error('This round is still being shot. Finish or cancel it first.');
   try { await deps.revokeLinks(); }
   catch (error) { throw new Error(`The guest link could not be cancelled, so nothing was deleted. Check the internet and try again. (${error instanceof Error ? error.message : 'unknown error'})`); }
-  const photoIds = [...new Set([...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : [])])];
+  const photoIds = [...new Set([...session.photoIds, ...(session.compositionPhotoId ? [session.compositionPhotoId] : []), ...(session.editedPhotoIds ?? [])])];
   const videoIds = [...new Set(session.videoIds ?? [])];
   const failed: string[] = [];
   let photos = 0, videos = 0;
