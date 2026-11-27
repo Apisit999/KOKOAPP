@@ -437,3 +437,23 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .shoot-share small { color: var(--text-dim, #a3a299); }
 .shoot-share p { margin: 0; color: var(--text-dim, #a3a299); }
 .shoot-display { margin: 8px 0 0; color: var(--text-dim, #a3a299); }
+/* Full-screen shooting (faces the guests): camera, a round shutter, nothing else. */
+.shoot-full { position: fixed; inset: 0; z-index: 2000; background: #000; overflow: hidden; }
+.shoot-full .shoot-video, .shoot-full .shoot-review { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.shoot-full .shoot-tick { font-size: min(55vh, 520px); }
+.shoot-dots { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; margin: 0; padding: 8px 14px; list-style: none; border-radius: 999px; background: rgba(0,0,0,.35); }
+.shoot-dots li { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); }
+.shoot-dots li.now { background: rgba(255,255,255,.35); }
+.shoot-dots li.done { background: var(--gold); border-color: var(--gold); }
+.shoot-exit { position: absolute; top: 14px; left: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: rgba(255,255,255,.45); font-size: 26px; line-height: 1; cursor: pointer; }
+.shoot-exit:hover, .shoot-exit:focus-visible { color: #fff; background: rgba(255,255,255,.2); }
+.shoot-full-controls { position: absolute; left: 0; right: 0; bottom: 5vh; display: flex; justify-content: center; gap: 28px; }
+.shoot-shutter-round { width: 128px; height: 128px; border-radius: 50%; border: 6px solid #fff; background: rgba(255,255,255,.18); padding: 8px; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.shoot-shutter-round span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; color: #111; font-size: 26px; font-weight: 700; }
+.shoot-shutter-round:active span { transform: scale(.92); }
+.shoot-shutter-round:disabled { opacity: .4; }
+.shoot-pill { min-width: 220px; min-height: 84px; border-radius: 999px; border: 0; background: var(--gold); color: #111; font-size: 28px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.shoot-pill.ghost { background: rgba(0,0,0,.55); color: #fff; border: 2px solid rgba(255,255,255,.7); }
+.shoot-full-message, .shoot-full-busy { position: absolute; left: 50%; bottom: calc(5vh + 150px); transform: translateX(-50%); margin: 0; padding: 10px 20px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 20px; }
+.shoot-full-busy { position: static; transform: none; }
+@media (prefers-reduced-motion: reduce) { .shoot-tick, .shoot-flash { animation: none; } }

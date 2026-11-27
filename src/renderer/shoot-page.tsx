@@ -34,6 +34,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const [review, setReview] = useState<{ blob: Blob; url: string } | null>(null);
   const [tick, setTick] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
+  const [snapping, setSnapping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
@@ -129,13 +130,13 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     shooting.current = true; setMessage('');
     try {
       for (let value = COUNTDOWN; value > 0; value--) { setTick(value); await new Promise(r => setTimeout(r, 1000)); }
-      setTick(null);
+      setTick(null); setSnapping(true);
       let blob = await cameraManager.captureStill(video.current);
       setFlash(true); window.setTimeout(() => setFlash(false), 220);
       if (template.greenScreen) { try { blob = (await swapBackground(blob, template.greenScreen)).blob; } catch { /* keep the original */ } }
       setReview({ blob, url: URL.createObjectURL(blob) });
     } catch { setTick(null); setMessage(t('ถ่ายไม่สำเร็จ ลองกดถ่ายอีกครั้ง', 'Could not take the photo. Press shoot again.')); }
-    finally { shooting.current = false; }
+    finally { shooting.current = false; setSnapping(false); }
   }
   function retake() { setReview(r => { if (r) URL.revokeObjectURL(r.url); return null; }); }
   function keep() {
@@ -150,9 +151,18 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     const firstEmpty = filled.findIndex(b => !b);
     setCurrent(nextEmpty >= 0 ? nextEmpty : firstEmpty >= 0 ? firstEmpty : index);
   }
-  function selectWindow(index: number) { if (shooting.current) return; retake(); setCurrent(index); }
 
   const complete = shots.length > 0 && shots.every(Boolean);
+  // Every window filled: go straight to the finished picture and printing.
+  useEffect(() => { if (step === 'shoot' && complete && !review && !busy) void finish(); }, [complete, review, step]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The program window goes full screen while shooting and back afterwards.
+  useEffect(() => {
+    if (step !== 'shoot') return;
+    void window.koko.setFullscreen(true).catch(() => undefined);
+    const overflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';
+    return () => { document.documentElement.style.overflow = overflow; void window.koko.setFullscreen(false).catch(() => undefined); };
+  }, [step]);
+  function exitShoot() { if (window.confirm(t('ยกเลิกรอบนี้? รูปที่ถ่ายไว้จะหายไป', 'Cancel this round? The photos taken so far will be lost.'))) reset(); }
 
   /** Saves the kept photos as one round, then makes the finished picture exactly as it will be printed. */
   async function finish() {
@@ -218,6 +228,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (review) keep(); else if (!complete) void shoot(); }
       else if (e.key === 'r' || e.key === 'R') retake();
+      else if (e.key === 'Escape') exitShoot();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -256,27 +267,21 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     </aside>
   </section>;
 
-  return <section className="shoot-page shoot-live">
-    <div className="shoot-stage">
-      <video ref={video} className="shoot-video" playsInline muted autoPlay />
-      {review && <img className="shoot-review" src={review.url} alt={t('รูปที่เพิ่งถ่าย', 'Photo just taken')} />}
-      {tick !== null && <div className="shoot-tick" key={tick}>{tick}</div>}
-      {flash && <div className="shoot-flash" />}
-      <p className="shoot-badge">{template?.name} · {t(`ช่องที่ ${current + 1} จาก ${shots.length}`, `Window ${current + 1} of ${shots.length}`)}</p>
-    </div>
-    <div className="shoot-strip" role="list">{urls.map((url, index) => <button role="listitem" key={index} className={`shoot-slot ${index === current ? 'on' : ''} ${url ? 'filled' : ''}`} onClick={() => selectWindow(index)} aria-label={t(`ช่อง ${index + 1}${url ? ' (ถ่ายแล้ว แตะเพื่อถ่ายใหม่)' : ''}`, `Window ${index + 1}${url ? ' (taken, tap to retake)' : ''}`)}>
-      {url ? <img src={url} alt="" /> : <span>{index + 1}</span>}{url && <i aria-hidden>✓</i>}</button>)}</div>
-    {message && <p className="shoot-message" role="alert">{message}</p>}
-    <div className="shoot-controls">
-      <button className="camera-secondary" onClick={() => { if (window.confirm(t('ยกเลิกรอบนี้? รูปที่ถ่ายไว้จะหายไป', 'Cancel this round? The photos taken so far will be lost.'))) reset(); }}>{t('เปลี่ยนกรอบ', 'Change frame')}</button>
+  // Shooting faces the guests: the whole screen is the camera, with only the shutter (or keep / retake after each photo).
+  return <section className="shoot-full" aria-label={t('ถ่ายภาพ', 'Shooting')}>
+    <video ref={video} className="shoot-video" playsInline muted autoPlay />
+    {review && <img className="shoot-review" src={review.url} alt={t('รูปที่เพิ่งถ่าย', 'Photo just taken')} />}
+    {tick !== null && <div className="shoot-tick" key={tick}>{tick}</div>}
+    {flash && <div className="shoot-flash" />}
+    <ol className="shoot-dots" aria-label={t(`รูปที่ ${current + 1} จาก ${shots.length}`, `Photo ${current + 1} of ${shots.length}`)}>{shots.map((b, i) => <li key={i} className={b ? 'done' : i === current ? 'now' : ''} />)}</ol>
+    <button className="shoot-exit" aria-label={t('ออก (Esc)', 'Exit (Esc)')} onClick={exitShoot}>×</button>
+    {message && <p className="shoot-full-message" role="alert">{message}</p>}
+    <div className="shoot-full-controls">
       {review
-        ? <><button className="camera-secondary shoot-big" onClick={retake}>{t('ถ่ายใหม่', 'Retake')}</button><button className="primary shoot-big" onClick={keep}>{t('ใช้รูปนี้', 'Use this photo')}</button></>
-        : complete
-          // Every window filled: finish, or take the selected window again (tap a photo in the strip to choose it).
-          ? <><button className="camera-secondary shoot-big" disabled={!cameraReady || tick !== null || busy} onClick={() => void shoot()}>{tick !== null ? t('เตรียมตัว…', 'Get ready…') : t(`ถ่ายช่อง ${current + 1} ใหม่`, `Retake window ${current + 1}`)}</button>
-            <button className="primary shoot-big" disabled={busy || tick !== null} onClick={() => void finish()}>{busy ? t('กำลังจัดรูป…', 'Making the picture…') : t('เสร็จแล้ว ไปพิมพ์', 'Done, go to print')}</button></>
-          : <button className="primary shoot-big shoot-shutter" disabled={!cameraReady || tick !== null} onClick={() => void shoot()}>{tick !== null ? t('เตรียมตัว…', 'Get ready…') : t('ถ่าย', 'Shoot')}</button>}
-      <span className="shoot-hint">{t('แป้นเว้นวรรค = ถ่าย / ใช้รูปนี้ · R = ถ่ายใหม่', 'Space = shoot / keep · R = retake')}</span>
+        ? <><button className="shoot-pill ghost" onClick={retake}>{t('ถ่ายใหม่', 'Retake')}</button><button className="shoot-pill" onClick={keep}>{t('ใช้รูปนี้', 'Use this photo')}</button></>
+        : busy ? <p className="shoot-full-busy">{t('กำลังจัดรูป…', 'Making your picture…')}</p>
+        : snapping ? <p className="shoot-full-busy">{t('แชะ! กำลังถ่าย…', 'Snap! Taking the photo…')}</p>
+        : tick === null && <button className="shoot-shutter-round" disabled={!cameraReady} onClick={() => void shoot()} aria-label={t('ถ่าย', 'Shoot')}><span>{t('ถ่าย', 'Shoot')}</span></button>}
     </div>
   </section>;
 }
