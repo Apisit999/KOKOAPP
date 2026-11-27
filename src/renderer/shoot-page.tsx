@@ -6,6 +6,7 @@ import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
 import { cameraManager } from './ui-common';
 import { drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
+import { confirmDialog } from './touch';
 
 /**
  * On-site shooting, operator-driven: pick a prepared frame, press shoot, a 3-second countdown, look at the photo, keep it or
@@ -162,7 +163,9 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     const overflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';
     return () => { document.documentElement.style.overflow = overflow; void window.koko.setFullscreen(false).catch(() => undefined); };
   }, [step]);
-  function exitShoot() { if (window.confirm(t('ยกเลิกรอบนี้? รูปที่ถ่ายไว้จะหายไป', 'Cancel this round? The photos taken so far will be lost.'))) reset(); }
+  async function exitShoot() {
+    if (await confirmDialog({ title: t('ยกเลิกรอบนี้?', 'Cancel this round?'), detail: t('รูปที่ถ่ายไว้ในรอบนี้จะหายไป', 'The photos taken in this round will be lost.'), confirm: t('ยกเลิกรอบ', 'Cancel round'), cancel: t('ถ่ายต่อ', 'Keep shooting'), danger: true })) reset();
+  }
 
   /** Saves the kept photos as one round, then makes the finished picture exactly as it will be printed. */
   async function finish() {
@@ -228,7 +231,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (review) keep(); else if (!complete) void shoot(); }
       else if (e.key === 'r' || e.key === 'R') retake();
-      else if (e.key === 'Escape') exitShoot();
+      else if (e.key === 'Escape') void exitShoot();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -274,7 +277,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     {tick !== null && <div className="shoot-tick" key={tick}>{tick}</div>}
     {flash && <div className="shoot-flash" />}
     <ol className="shoot-dots" aria-label={t(`รูปที่ ${current + 1} จาก ${shots.length}`, `Photo ${current + 1} of ${shots.length}`)}>{shots.map((b, i) => <li key={i} className={b ? 'done' : i === current ? 'now' : ''} />)}</ol>
-    <button className="shoot-exit" aria-label={t('ออก (Esc)', 'Exit (Esc)')} onClick={exitShoot}>×</button>
+    <button className="shoot-exit" aria-label={t('ออก (Esc)', 'Exit (Esc)')} onClick={() => void exitShoot()}>×</button>
     {message && <p className="shoot-full-message" role="alert">{message}</p>}
     <div className="shoot-full-controls">
       {review

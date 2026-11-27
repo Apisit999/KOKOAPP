@@ -457,3 +457,48 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .shoot-full-message, .shoot-full-busy { position: absolute; left: 50%; bottom: calc(5vh + 150px); transform: translateX(-50%); margin: 0; padding: 10px 20px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 20px; }
 .shoot-full-busy { position: static; transform: none; }
 @media (prefers-reduced-motion: reduce) { .shoot-tick, .shoot-flash { animation: none; } }
+
+/* Touch mode (html.touch, see touch.tsx): every control big enough for a finger, no accidental text selection or double-tap zoom. */
+html.touch { -webkit-tap-highlight-color: transparent; }
+html.touch body { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+html.touch input, html.touch textarea, html.touch [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+/* Every control at least 48 px tall for a finger. The repeated .touch lifts this above the many small base rules;
+   controls designed bigger keep their size through the list right below it. */
+html.touch.touch.touch :where(button, .primary, .camera-secondary, .sidebar-account, .license-chip, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) { min-height: 48px; }
+html.touch.touch.touch :where(.icon-button, .topbar-settings) { min-width: 48px; }
+html.touch.touch.touch :where(input[type="checkbox"], input[type="radio"]) { width: 26px; height: 26px; }
+html.touch.touch.touch :where(.sidebar nav button) { min-height: 52px; }
+html.touch.touch.touch :where(.guest-capture button) { min-height: 64px; font-size: 20px; }
+html.touch.touch.touch :where(.photo-modal button) { min-height: 56px; }
+html.touch.touch.touch.touch :where(.shoot-big, .confirm-actions button) { min-height: 60px; }
+html.touch.touch.touch.touch :where(.shoot-print-button, .shoot-copies button) { min-height: 64px; }
+html.touch.touch.touch.touch :where(.number-pad button) { min-height: 68px; }
+html.touch.touch.touch.touch :where(.shoot-pill) { min-height: 84px; }
+html.touch.touch.touch.touch :where(.shoot-shutter-round) { min-height: 0; }
+html.touch.touch.touch.touch .advanced-settings .storage-settings :where(input, select) { min-height: 48px; }
+.touch .shoot-exit { width: 56px; height: 56px; }
+html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
+
+.touch-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; border-top: 1px solid var(--line-faint); border-bottom: 1px solid var(--line-faint); }
+.touch-row-text { display: grid; gap: 6px; }
+.touch-row-text b { font-weight: 600; }
+.touch-row-text small { color: var(--text-dim, #a3a299); max-width: 46ch; line-height: 1.5; }
+.touch-choice { display: flex; flex: none; border: 1px solid var(--line-faint); border-radius: 10px; overflow: hidden; }
+.touch-choice button { min-width: 84px; padding: 8px 14px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.touch-choice button + button { border-left: 1px solid var(--line-faint); }
+.touch-choice button.selected { background: rgba(216,181,106,.18); color: var(--gold-light); }
+
+/* On-screen number pad (PIN entry without a keyboard). */
+.number-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; max-width: 360px; }
+.number-pad button { min-height: 68px; border-radius: 14px; border: 1px solid var(--gold-muted); background: rgba(255,255,255,.05); color: var(--text); font-size: 28px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.number-pad button:active { background: rgba(216,181,106,.25); }
+.number-pad button.primary { font-size: 22px; }
+
+/* In-app confirmation (replaces the small system box). */
+.confirm-backdrop { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.6); }
+.confirm-box { width: min(520px, 100%); padding: 28px; border-radius: 20px; border: 1px solid var(--gold-muted); background: #121212; color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.confirm-box h2 { margin: 0 0 8px; font-size: 26px; }
+.confirm-box p { margin: 0 0 20px; color: var(--text-dim, #a3a299); font-size: 18px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.confirm-actions button { min-height: 60px; font-size: 20px; }
+.confirm-danger { background: #c0392b !important; color: #fff !important; }

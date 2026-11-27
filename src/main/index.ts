@@ -700,6 +700,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false }
   });
   mainWindow.setMenuBarVisibility(false);
+  // Touch screens: a pinch must never zoom the booth screen.
+  void mainWindow.webContents.setVisualZoomLevelLimits(1, 1).catch(() => undefined);
   mainWindow.setFullScreen(readSettings().fullscreen || guestModeActive);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
