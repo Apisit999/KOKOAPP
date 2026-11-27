@@ -1793,6 +1793,8 @@ app.on('ready', () => {
     if (removed) log('photo-moved-to-trash', undefined, { id });
     return removed;
   });
+  // KOKO Box is a ready-made booth: start by itself when Windows signs in (it reopens in guest mode if it was left there).
+  if (IS_BOX && app.isPackaged && process.platform === 'win32') app.setLoginItemSettings({ openAtLogin: true, path: path.resolve(path.dirname(process.execPath), '..', 'Update.exe'), args: ['--processStart', path.basename(process.execPath)] });
   guestModeActive = readGuestModeActive();
   createWindow();
   cameraFolderConfig = readCameraFolderConfig();
