@@ -38,6 +38,7 @@ const bridge: Bridge = {
   saveComposition: (jpegBytes, sessionId) => ipcRenderer.invoke('koko:save-composition', jpegBytes, sessionId),
   saveEditedPhoto: (sourcePhotoId, jpegBytes) => ipcRenderer.invoke('koko:save-edited-photo', sourcePhotoId, jpegBytes),
   saveGuestAnswers: (sessionId, answers) => ipcRenderer.invoke('koko:session-guest-answers', sessionId, answers),
+  reportPrints: (sessionId, copies) => ipcRenderer.invoke('koko:round-prints', sessionId, copies),
   saveVideo: (webmBytes, width, height, durationMs, captureAuthorization) => ipcRenderer.invoke('koko:save-video', webmBytes, width, height, durationMs, captureAuthorization),
   readVideo: id => ipcRenderer.invoke('koko:read-video', id),
   exportVideo: id => ipcRenderer.invoke('koko:export-video', id),

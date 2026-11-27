@@ -231,6 +231,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     try {
       await window.koko.submitPrintImage(result.bytes, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies: count });
       recordEventPrints(eventId, count); setEventUsed(eventPrinted(eventId));
+      if (sessionId) void window.koko.reportPrints(sessionId, count).catch(() => undefined);
       setPrinted(n => n + count);
       setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${auto.printerName ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
     } catch (error) { setMessage(error instanceof Error ? error.message : t('พิมพ์ไม่สำเร็จ', 'Printing failed.')); }

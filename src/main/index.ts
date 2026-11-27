@@ -481,6 +481,8 @@ async function recoverStudioCloudPending() {
   if (studioRecoveryRunning || !net.isOnline() || !configuredPhotoRoot()) return;
   studioRecoveryRunning = true;
   try {
+    // Print totals that could not be sent earlier (offline) go with the regular recovery pass.
+    void studioCloud().flushPrints().catch(() => undefined);
     await recoverStudioCloudSessions({
       sessions: captureSessions().listForCloudRecovery().map(item => ({ ...item, gifIds: galleryGifIds(item) })),
       pendingIds: sessions => studioCloud().pendingSessionIds(sessions),
@@ -1666,6 +1668,13 @@ app.on('ready', () => {
     captureSessions().attachComposition(session.id, photo.id);
     return { id: photo.id, width: photo.width, height: photo.height, byteLength: photo.byteLength, sha256: photo.sha256, savedAt: photo.savedAt,
       ...(photo.eventId ? { eventId: photo.eventId } : {}) };
+  });
+  ipcMain.handle('koko:round-prints', (event, sessionId: unknown, copies: unknown) => {
+    trusted(event);
+    if (typeof sessionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId) || !Number.isSafeInteger(copies)) throw new Error('Invalid print report');
+    const counted = studioCloud().addPrints(sessionId, copies as number);
+    if (counted && net.isOnline()) void studioCloud().flushPrints().catch(() => undefined);
+    return counted;
   });
   ipcMain.handle('koko:session-guest-answers', (event, sessionId: unknown, answers: unknown) => {
     trusted(event);

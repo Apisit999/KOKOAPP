@@ -81,6 +81,8 @@ export type Bridge = {
   saveEditedPhoto(sourcePhotoId: string, jpegBytes: Uint8Array): Promise<{ photo: SavedPhoto; sessionId: string | null }>;
   /** Stores the guest form answers (agreement, questions, signature) with a round. */
   saveGuestAnswers(sessionId: string, answers: import('./guest-form').GuestAnswers): Promise<boolean>;
+  /** Adds prints of a round to its total for the account's event report (best effort, retried when offline). */
+  reportPrints(sessionId: string, copies: number): Promise<boolean>;
   saveVideo(webmBytes: Uint8Array, width: number, height: number, durationMs: number, captureAuthorization: string): Promise<SavedVideo>;
   readVideo(id: string): Promise<{ video: VideoRecord; webmBytes: Uint8Array }>;
   exportVideo(id: string): Promise<boolean>;

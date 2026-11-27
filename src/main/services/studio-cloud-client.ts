@@ -13,7 +13,9 @@ export type StudioCloudPhoto = { id: string; bytes: Uint8Array; kind?: 'gif' };
  * token / registered: a link made on this PC (works offline). The server learns it on the next upload of the session.
  * shortCode / eventUrl: printed under the QR for guests who cannot scan; known only after registration.
  */
-export type StudioShare = { url: string; expiresAt: string; revoked: boolean; token?: string; registered?: boolean; shortCode?: string; eventUrl?: string };
+export type StudioShare = { url: string; expiresAt: string; revoked: boolean; token?: string; registered?: boolean; shortCode?: string; eventUrl?: string;
+  /** Prints made for this round on this booth, and how many of them the account already knows about. */
+  prints?: number; printsSent?: number };
 /** cloudReady: this booth has reached the customer's cloud at least once, so links made offline will work. */
 type Index = { schemaVersion: 1; events: Record<string, string>; uploaded: string[]; shares: Record<string, StudioShare>; cloudReady?: boolean };
 const SESSION_LINK_DAYS = 30;
@@ -211,6 +213,31 @@ export class StudioCloudClient {
     const latest = current.shares[sessionId];
     if (!latest || latest.token !== saved.token) return;
     this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...latest, registered: true, shortCode: made.shortCode, eventUrl: made.eventUrl, expiresAt: made.expiresAt } } });
+  }
+
+  /** Counts prints of a round that has a cloud link. Returns false when the round is not in the cloud (nothing to report). */
+  addPrints(sessionId: string, copies: number) {
+    if (!Number.isSafeInteger(copies) || copies < 1 || copies > 100) throw new Error('Invalid print count');
+    const current = this.read();
+    const share = current.shares[sessionId];
+    if (!share) return false;
+    this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...share, prints: Math.min(10_000, (share.prints ?? 0) + copies) } } });
+    return true;
+  }
+
+  /** Sends the print totals the account does not know yet. One failing round does not stop the others; they are retried later. */
+  async flushPrints() {
+    const pending = Object.entries(this.read().shares).filter(([, share]) => share.registered && !share.revoked && (share.prints ?? 0) > (share.printsSent ?? 0));
+    let sent = 0;
+    for (const [sessionId, share] of pending) {
+      try {
+        await this.send('/v1/desktop/cloud/sessions/prints', { sessionId, total: share.prints ?? 0 });
+        const current = this.read(); const latest = current.shares[sessionId];
+        if (latest) this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...latest, printsSent: Math.max(latest.printsSent ?? 0, share.prints ?? 0) } } });
+        sent++;
+      } catch { /* offline or the round is gone: the next pass tries again */ }
+    }
+    return sent;
   }
 
   /** A link made here is dropped when the account turns out to have no cloud; it was never shown as working. */

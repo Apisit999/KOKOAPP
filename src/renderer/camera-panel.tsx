@@ -715,7 +715,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
         const limits = loadPrintLimits();
         const copies = allowedCopies(limits, limits.guestChoose ? guestCopies : auto.copies, 0, eventPrinted(activeEventId));
         if (copies < 1) setCaptureNotice(th ? 'พิมพ์ครบตามจำนวนที่งานนี้กำหนดแล้ว รับรูปทาง QR ได้เลย' : 'This event has used all its prints. Get your photos with the QR code.');
-        else try { await window.koko.submitPrintImage(print, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies }); recordEventPrints(activeEventId, copies); setCaptureNotice(th ? 'กำลังพิมพ์รูปของคุณ รับได้ที่เครื่องพิมพ์' : 'Printing your photo. Pick it up at the printer.'); }
+        else try { await window.koko.submitPrintImage(print, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies }); recordEventPrints(activeEventId, copies); if (sessionId) void window.koko.reportPrints(sessionId, copies).catch(() => undefined); setCaptureNotice(th ? 'กำลังพิมพ์รูปของคุณ รับได้ที่เครื่องพิมพ์' : 'Printing your photo. Pick it up at the printer.'); }
         catch { setCaptureNotice(th ? 'พิมพ์รูปอัตโนมัติไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่' : 'Automatic printing failed. Please ask the staff.'); }
       }
     }
