@@ -16,6 +16,8 @@ import { boomerangOrder, encodeGif, type GifFrame } from '../shared/gif-encoder'
 import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
 import { allowedCopies, printsLeft } from '../shared/print-limits';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
+import { GuestFormDialog, loadGuestForm } from './guest-form-ui';
+import type { GuestAnswers } from '../shared/guest-form';
 
 const loadAutoMode = () => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } };
 import { friendlyErrorText } from './error-text';
@@ -103,6 +105,9 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   // Guests choose their copies (when the owner allows it); the print limits cap the number either way.
   const [guestCopies, setGuestCopies] = useState(1);
   const [printReady, setPrintReady] = useState(false);
+  // Guest form (agreement, questions, signature) filled in before the round; a retake keeps the same answers.
+  const [formOpen, setFormOpen] = useState(false);
+  const answersRef = useRef<GuestAnswers | null>(null);
   const [captureProgress, setCaptureProgress] = useState(0);
   const [capturing, setCapturing] = useState(false);
   const [captureError, setCaptureError] = useState('');
@@ -389,6 +394,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       const grant = await window.koko.beginCapture(requestedCount, guestMode ? guestTemplate : null, captureMode);
       sessionId = grant.sessionId;
       roundSessionIdRef.current = grant.sessionId;
+      if (guestMode && answersRef.current) void window.koko.saveGuestAnswers(grant.sessionId, answersRef.current).catch(() => setCaptureNotice(th ? 'บันทึกคำตอบของแขกไม่สำเร็จ' : 'Could not save the guest answers.'));
       setRoundSessionId(grant.sessionId);
       setRoundShareUrl(grant.cloudShareUrl ?? '');
       setRoundCloudUploaded(Boolean(grant.cloudShareUrl));
@@ -578,6 +584,23 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           const canvas = document.createElement('canvas');
           // Photos from the camera folder or USB arrive untouched, so only live-camera photos already carry the look.
           await drawComposition(canvas, composeRecords, guestTemplate, th, { lookApplied: !externalMode });
+          // The guest's signature in the bottom-right corner, when the owner asked for it.
+          const signature = answersRef.current?.signature;
+          if (signature && loadGuestForm().signatureOnPhoto) {
+            try {
+              const mark = await createImageBitmap(await (await fetch(signature)).blob());
+              const context = canvas.getContext('2d');
+              const w = Math.round(canvas.width * 0.24), h = Math.round(w * mark.height / mark.width);
+              if (context) {
+                // Dark ink on a light frame; on a dark frame the ink turns white so it stays readable.
+                const hex = /^#[0-9a-f]{6}$/i.test(guestTemplate.background) ? guestTemplate.background : '#ffffff';
+                const light = (parseInt(hex.slice(1, 3), 16) * 299 + parseInt(hex.slice(3, 5), 16) * 587 + parseInt(hex.slice(5, 7), 16) * 114) / 1000 > 140;
+                context.save(); context.globalCompositeOperation = light ? 'multiply' : 'screen'; context.filter = light ? 'none' : 'invert(1)'; context.globalAlpha = 0.95;
+                context.drawImage(mark, canvas.width - w - Math.round(canvas.width * 0.03), canvas.height - h - Math.round(canvas.height * 0.015), w, h); context.restore();
+              }
+              mark.close();
+            } catch { /* the picture is still fine without the signature */ }
+          }
           const [blob, jpegBlob] = await Promise.all([
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not create the composed image')), 'image/png')),
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the composed image')), 'image/jpeg', 0.94))
@@ -685,7 +708,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     const sessionId = roundSessionIdRef.current;
     if (sessionId) await window.koko.completeCaptureSession(sessionId, 'confirmed').catch(() => undefined);
     const print = pendingPrintRef.current;
-    pendingPrintRef.current = null; setPrintReady(false);
+    pendingPrintRef.current = null; setPrintReady(false); answersRef.current = null;
     if (print) {
       const auto = loadAutoMode();
       if (shouldAutoPrint(auto, true)) {
@@ -808,6 +831,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
   }
   function activateCapture() {
     if (recordingVideo && recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    else if (guestMode && !capturingRef.current && !reviewing && loadGuestForm().enabled) setFormOpen(true);
     else void capture();
   }
   return <section className={`camera-panel ${onCapture ? 'studio-layout' : 'diagnostics-layout'} ${guestMode ? 'guest-camera-panel' : ''} ${guestMode && reviewing ? 'guest-reviewing' : ''}`} aria-label={th ? 'กล้อง' : 'Camera'}>
@@ -867,5 +891,5 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       <section className="output-note"><span className="panel-kicker">{th ? 'ที่เก็บภาพ' : 'LOCAL OUTPUT'}</span><p>{storageReady ? (th ? `ภาพจะถูกบันทึกไปยัง ${storageName}` : `Captures save to ${storageName}`) : (th ? 'เลือกโฟลเดอร์ปลายทางเพื่อเริ่มถ่ายภาพ' : 'Choose an output folder to enable capture.')}</p><button className="text-link" onClick={storageReady ? onOpenStorage : onOpenSettings}>{storageReady ? (th ? 'เปิดโฟลเดอร์' : 'Open folder') : (th ? 'เลือกโฟลเดอร์' : 'Choose folder')} <Icon name="arrow" size={14} /></button></section>
     </aside>}
     {!onCapture && <div className="diagnostics-actions">{stream ? <button className="camera-secondary" onClick={stop} disabled={capturing}>{th ? 'หยุดภาพตัวอย่าง' : 'Stop preview'}</button> : <button className="primary" onClick={() => void connect(selectedId || undefined)} disabled={cameraState === 'connecting'}>{cameraState === 'connecting' ? (th ? 'กำลังเชื่อมต่อ…' : 'Connecting…') : (th ? 'เปิดภาพตัวอย่าง' : 'Start preview')}</button>}</div>}
-  </section>;
+  {formOpen && <GuestFormDialog th={th} form={loadGuestForm()} onCancel={() => setFormOpen(false)} onDone={answers => { answersRef.current = answers; setFormOpen(false); void capture(); }} />}</section>;
 }

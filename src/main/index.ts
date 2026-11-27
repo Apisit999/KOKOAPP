@@ -1667,6 +1667,12 @@ app.on('ready', () => {
     return { id: photo.id, width: photo.width, height: photo.height, byteLength: photo.byteLength, sha256: photo.sha256, savedAt: photo.savedAt,
       ...(photo.eventId ? { eventId: photo.eventId } : {}) };
   });
+  ipcMain.handle('koko:session-guest-answers', (event, sessionId: unknown, answers: unknown) => {
+    trusted(event);
+    if (typeof sessionId !== 'string') throw new Error('Invalid capture session ID');
+    captureSessions().setGuestAnswers(sessionId, answers as never);
+    return true;
+  });
   // Edited copy of a library photo (after the event). The original is kept; the copy joins the photo's round, if any.
   ipcMain.handle('koko:save-edited-photo', async (event, sourceValue: unknown, value: unknown) => {
     trusted(event);

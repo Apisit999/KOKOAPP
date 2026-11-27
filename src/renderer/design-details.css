@@ -521,3 +521,23 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .photo-editor-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .photo-editor-row > button { flex: 1; }
 @media (max-width: 900px) { .photo-editor { grid-template-columns: 1fr; } }
+
+/* Guest form before the round (big, finger friendly). */
+.guest-form-backdrop { z-index: 2500; }
+.guest-form { display: grid; gap: 16px; width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 28px; }
+.guest-form h2 { margin: 0; font-size: 30px; }
+.guest-form-field { display: grid; gap: 8px; font-size: 20px; }
+.guest-form-field input { min-height: 56px; font-size: 22px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--gold-muted); background: #0f0f0f; color: var(--text); }
+.guest-form-field.missing input, .guest-form-field.missing .signature-pad canvas, .guest-form-agree.missing { outline: 2px solid #e0574f; outline-offset: 3px; }
+.guest-form-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.guest-form-choices button { min-height: 56px; padding: 0 22px; font-size: 20px; border-radius: 14px; border: 1px solid var(--gold-muted); background: rgba(255,255,255,.04); color: var(--text); cursor: pointer; }
+.guest-form-choices button.selected { background: rgba(216,181,106,.22); color: var(--gold-light); border-color: var(--gold); }
+.signature-pad { display: grid; gap: 8px; }
+.signature-pad canvas { width: 100%; height: auto; aspect-ratio: 3 / 1; background: #fff; border-radius: 12px; touch-action: none; cursor: crosshair; }
+.signature-pad button { justify-self: start; }
+.guest-form-agree { display: flex; gap: 14px; align-items: flex-start; font-size: 18px; line-height: 1.5; padding: 12px; border-radius: 12px; }
+.guest-form-agree input { width: 30px; height: 30px; flex: none; margin-top: 2px; }
+.guest-form-error { margin: 0; color: #f0948e; font-size: 18px; }
+.guest-form-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.guest-form-actions button { min-height: 64px; font-size: 22px; }
+.guest-form-question { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-faint); border-radius: 10px; margin-top: 10px; }

@@ -13,6 +13,7 @@ import { syncAccountSettings } from './account-settings-apply';
 import { QuickStart } from './quick-start';
 import { ShootPage } from './shoot-page';
 import { PhotoEditor } from './photo-editor';
+import { GuestFormSettingsSection } from './guest-form-ui';
 import { installTouchGuards, NumberPad, touchActive, TouchSettingControl } from './touch';
 
 installTouchGuards();
@@ -494,6 +495,7 @@ function App() {
           <h3 className="advanced-group-title">{th ? 'โหมดแขก' : 'Guest mode'}</h3>
           <GuestExitPinSettings th={th} configured={status?.guestExitPinConfigured ?? false} onConfigured={value => setStatus(old => old && { ...old, guestExitPinConfigured: value })} onMessage={setMessage} />
           <AutoModeSettings th={th} onMessage={setMessage} />
+          <GuestFormSettingsSection th={th} onMessage={setMessage} />
           <PrintLimitsSettings th={th} activeEventId={eventData.activeEventId} activeEventName={eventData.events.find(item => item.id === eventData.activeEventId)?.name ?? null} onMessage={setMessage} />
           <GuestFramePickSettings th={th} />
           <GuestExtraShotsSettings th={th} />

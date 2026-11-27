@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { CaptureSessionRecord, CaptureTemplateSnapshot } from '../../shared/contract';
 import { countAllowed, isTemplateSize, type TemplateCount } from '../../shared/template-size.ts';
+import { validateGuestAnswers, type GuestAnswers } from '../../shared/guest-form.ts';
 
 type SessionIndex = { schemaVersion: 1; sessions: CaptureSessionRecord[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validGuestAnswers = (value: unknown) => { try { validateGuestAnswers(value); return true; } catch { return false; } };
 /** Most edited copies one round keeps. */
 export const MAX_EDITED = 20;
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -87,6 +89,7 @@ function validRecord(value: unknown): value is CaptureSessionRecord {
       && new Set(item.photoIds).size === item.photoIds.length
       && (item.compositionPhotoId === undefined || (typeof item.compositionPhotoId === 'string' && UUID.test(item.compositionPhotoId) && !item.photoIds.includes(item.compositionPhotoId)))
       && (item.editedPhotoIds === undefined || (Array.isArray(item.editedPhotoIds) && item.editedPhotoIds.length <= MAX_EDITED && item.editedPhotoIds.every(id => typeof id === 'string' && UUID.test(id) && !(item.photoIds as string[]).includes(id) && id !== item.compositionPhotoId) && new Set(item.editedPhotoIds).size === item.editedPhotoIds.length))
+      && (item.guestAnswers === undefined || validGuestAnswers(item.guestAnswers))
       && (item.videoIds === undefined || (Array.isArray(item.videoIds) && item.videoIds.length <= 1 && item.videoIds.every(id => typeof id === 'string' && UUID.test(id)) && new Set(item.videoIds).size === item.videoIds.length))
       && ['capturing', 'review', 'confirmed', 'interrupted', 'cancelled', 'retaken'].includes(item.status as string)
       && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
@@ -138,6 +141,19 @@ export class CaptureSessionStore {
 /** The round a photo belongs to (as an original, the framed picture or an edited copy), or null. */
   findByPhoto(photoId: string) {
     return this.read().sessions.find(session => session.photoIds.includes(photoId) || session.compositionPhotoId === photoId || (session.editedPhotoIds ?? []).includes(photoId)) ?? null;
+  }
+
+  /** Stores the guest form answers with a round (once the round exists; a retake keeps them). */
+  setGuestAnswers(sessionId: string, answers: GuestAnswers) {
+    if (!UUID.test(sessionId)) throw new Error('Invalid capture session');
+    const clean = validateGuestAnswers(answers);
+    const index = this.read();
+    const item = index.sessions.find(session => session.id === sessionId);
+    if (!item || !['capturing', 'review', 'confirmed'].includes(item.status)) throw new Error('Capture session not found');
+    item.guestAnswers = clean;
+    item.updatedAt = new Date().toISOString();
+    this.write(index);
+    return item;
   }
 
   /** Adds an edited copy to a finished round (review or confirmed). */
@@ -206,6 +222,7 @@ export class CaptureSessionStore {
     item.photoIds = [];
     delete item.compositionPhotoId;
     delete item.editedPhotoIds;
+    delete item.guestAnswers;
     item.videoIds = [];
     item.updatedAt = new Date().toISOString();
     this.write(index);
