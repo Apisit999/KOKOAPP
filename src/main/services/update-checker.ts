@@ -5,8 +5,6 @@ type Options = {
   apiBaseUrl: string;
   currentVersion: string;
   channel?: 'stable' | 'beta';
-  /** 'box' for KOKO Box builds; unset for KOKO Studio. */
-  product?: 'box';
   getDeviceId: () => string;
   fetcher?: Fetcher;
   now?: () => number;
@@ -52,8 +50,6 @@ export class UpdateChecker {
     const base = this.origin();
     if (!base || !SEMVER.test(this.options.currentVersion)) return this.last = this.unknown();
     const query = new URLSearchParams({ version: this.options.currentVersion, channel: this.options.channel ?? 'stable', deviceId: this.options.getDeviceId() });
-    // KOKO Box asks for KOKO Box releases; KOKO Studio sends nothing extra, exactly like older builds.
-    if (this.options.product) query.set('product', this.options.product);
     try {
       const response = await this.fetcher(`${base.origin}/v1/desktop/updates?${query}`, { method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000) });
       if (!response.ok) throw new Error(`update_${response.status}`);
