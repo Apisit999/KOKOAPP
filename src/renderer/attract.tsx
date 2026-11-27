@@ -82,7 +82,8 @@ export function AttractOverlay({ busy }: { busy: boolean }) {
     if (!settings.enabled) return;
     const touched = () => { last.current = Date.now(); };
     window.addEventListener('pointerdown', touched, true); window.addEventListener('keydown', touched, true);
-    const timer = window.setInterval(() => { if (!busy && Date.now() - last.current >= settings.idleSeconds * 1000) setShowing(true); }, 1000);
+    const dialogOpen = () => Boolean(document.querySelector('.guest-form, .photo-modal, .confirm-box, .guest-photo-picker'));
+    const timer = window.setInterval(() => { if (dialogOpen()) { last.current = Date.now(); return; } if (!busy && Date.now() - last.current >= settings.idleSeconds * 1000) setShowing(true); }, 1000);
     return () => { window.removeEventListener('pointerdown', touched, true); window.removeEventListener('keydown', touched, true); window.clearInterval(timer); };
   }, [settings.enabled, settings.idleSeconds, busy]);
   useEffect(() => { if (busy) { setShowing(false); last.current = Date.now(); } }, [busy]);

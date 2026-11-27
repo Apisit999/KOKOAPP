@@ -7,6 +7,7 @@ import { cameraManager } from './ui-common';
 import { applyTemplateLook, drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
 import { confirmDialog } from './touch';
+import { friendlyErrorText } from './error-text';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
 import { allowedCopies, printsLeft } from '../shared/print-limits';
 
@@ -167,9 +168,11 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   // The program window goes full screen while shooting and back afterwards.
   useEffect(() => {
     if (step !== 'shoot') return;
+    let keepFullscreen = false;
+    void window.koko.getStatus().then(status => { keepFullscreen = status.settings.fullscreen || status.guestModeActive; }).catch(() => undefined);
     void window.koko.setFullscreen(true).catch(() => undefined);
     const overflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';
-    return () => { document.documentElement.style.overflow = overflow; void window.koko.setFullscreen(false).catch(() => undefined); };
+    return () => { document.documentElement.style.overflow = overflow; if (!keepFullscreen) void window.koko.setFullscreen(false).catch(() => undefined); };
   }, [step]);
   async function exitShoot() {
     if (await confirmDialog({ title: t('ยกเลิกรอบนี้?', 'Cancel this round?'), detail: t('รูปที่ถ่ายไว้ในรอบนี้จะหายไป', 'The photos taken in this round will be lost.'), confirm: t('ยกเลิกรอบ', 'Cancel round'), cancel: t('ถ่ายต่อ', 'Keep shooting'), danger: true })) reset();
@@ -201,7 +204,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       const blob = await new Promise<Blob>((resolve, reject) => sheet.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/png'));
       setResult({ url: URL.createObjectURL(blob), bytes: new Uint8Array(await blob.arrayBuffer()) });
       setStep('done');
-    } catch (error) { setMessage(error instanceof Error ? error.message : t('บันทึกรอบนี้ไม่สำเร็จ', 'Could not save this round.')); }
+    } catch (error) { setMessage(error instanceof Error ? friendlyErrorText(error.message, th) : t('บันทึกรอบนี้ไม่สำเร็จ', 'Could not save this round.')); }
     finally { setBusy(false); }
   }
 
@@ -233,7 +236,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       recordEventPrints(eventId, count); setEventUsed(eventPrinted(eventId));
       if (sessionId) void window.koko.reportPrints(sessionId, count).catch(() => undefined);
       setPrinted(n => n + count);
-      setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${auto.printerName ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
+      setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${auto.printerName && auto.printerName !== '__koko_simulated_printer__' ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
     } catch (error) { setMessage(error instanceof Error ? error.message : t('พิมพ์ไม่สำเร็จ', 'Printing failed.')); }
     finally { setBusy(false); }
   }
@@ -266,7 +269,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     <div className="shoot-result"><img src={result.url} alt={t('รูปที่จะพิมพ์', 'Picture to print')} /></div>
     <aside className="shoot-print">
       <h2>{t('พิมพ์รูป', 'Print')}</h2>
-      <p className="shoot-printer">{auto.printerName ? t(`เครื่องพิมพ์: ${auto.printerName}`, `Printer: ${auto.printerName}`) : t('ยังไม่ได้เลือกเครื่องพิมพ์ (จะถามทุกครั้ง)', 'No printer chosen (you will be asked each time).')} · {auto.paper}</p>
+      <p className="shoot-printer">{auto.printerName === '__koko_simulated_printer__' ? t('เครื่องพิมพ์จำลอง (ทดสอบ ไม่ออกกระดาษ)', 'Simulated printer (test, no paper)') : auto.printerName ? t(`เครื่องพิมพ์: ${auto.printerName}`, `Printer: ${auto.printerName}`) : t('ยังไม่ได้เลือกเครื่องพิมพ์ (จะถามทุกครั้ง)', 'No printer chosen (you will be asked each time).')} · {auto.paper}</p>
       <button className="shoot-link" onClick={onOpenPrinting}>{t('ตั้งค่าเครื่องพิมพ์และกระดาษ', 'Printer and paper settings')}</button>
       <div className="shoot-copies" role="group" aria-label={t('จำนวนใบ', 'Copies')}>
         <button onClick={() => setCopies(c => Math.max(1, c - 1))} aria-label={t('ลดจำนวน', 'Fewer')}>−</button>
@@ -299,6 +302,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
         ? <><button className="shoot-pill ghost" onClick={retake}>{t('ถ่ายใหม่', 'Retake')}</button><button className="shoot-pill" onClick={keep}>{t('ใช้รูปนี้', 'Use this photo')}</button></>
         : busy ? <p className="shoot-full-busy">{t('กำลังจัดรูป…', 'Making your picture…')}</p>
         : snapping ? <p className="shoot-full-busy">{t('แชะ! กำลังถ่าย…', 'Snap! Taking the photo…')}</p>
+        : complete ? <button className="shoot-pill" onClick={() => void finish()}>{t('บันทึกอีกครั้ง แล้วไปพิมพ์', 'Save again and print')}</button>
         : tick === null && <button className="shoot-shutter-round" disabled={!cameraReady} onClick={() => void shoot()} aria-label={t('ถ่าย', 'Shoot')}><span>{t('ถ่าย', 'Shoot')}</span></button>}
     </div>
   </section>;
