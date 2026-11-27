@@ -29,6 +29,20 @@ export function unionPersonMask(multiclassBackground: ArrayLike<number>, selfieP
   return out;
 }
 
+/** Skin confidence 0..1 (face skin or body skin, multiclass categories 3 and 2) for every mask pixel. */
+export async function segmentSkin(image: ImageBitmap | HTMLCanvasElement): Promise<{ mask: Float32Array; width: number; height: number }> {
+  const { multiclass } = await getSegmenters();
+  const result = multiclass.segment(image);
+  try {
+    const masks = result.confidenceMasks;
+    if (!masks || masks.length < 4) throw new Error('The model returned no skin mask');
+    const body = masks[2].getAsFloat32Array(); const face = masks[3].getAsFloat32Array();
+    const mask = new Float32Array(face.length);
+    for (let i = 0; i < mask.length; i++) mask[i] = Math.max(body[i], face[i]);
+    return { mask, width: masks[3].width, height: masks[3].height };
+  } finally { result.close(); }
+}
+
 /** Person confidence 0..1 for every mask pixel of the photo. */
 export async function segmentPerson(image: ImageBitmap | HTMLCanvasElement): Promise<{ mask: Float32Array; width: number; height: number }> {
   const { multiclass, selfie } = await getSegmenters();

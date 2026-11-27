@@ -13,11 +13,13 @@ import { syncAccountSettings } from './account-settings-apply';
 import { QuickStart } from './quick-start';
 import { ShootPage } from './shoot-page';
 import { PhotoEditor } from './photo-editor';
+import { loadLuts } from './lut-store';
 import { GuestFormSettingsSection } from './guest-form-ui';
 import { AttractOverlay, AttractSettingsSection } from './attract';
-import { installTouchGuards, NumberPad, touchActive, TouchSettingControl } from './touch';
+import { installTouchGuards, NumberPad, setGuestFacing, touchActive, TouchSettingControl } from './touch';
 
 installTouchGuards();
+void loadLuts().catch(() => undefined);
 import { loadGuestTemplate, syncTemplatesMirror, publishTabletFrames, chooseGuestTemplateById, GuestFramePicker, guestPickFrameEnabled, type GuestTemplate } from './templates';
 import { EventsPage } from './events';
 import { cameraManager, PhotoThumb } from './ui-common';
@@ -53,6 +55,8 @@ function App() {
   const [cameraState, setCameraState] = useState<CameraStatus>('searching');
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [editingPhoto, setEditingPhoto] = useState<PhotoRecord | null>(null);
+  // Guest mode and the on-site shoot face the guests: touch layout there when touch mode is automatic.
+  useEffect(() => { setGuestFacing(mode === 'guest' || page === 'shoot'); }, [mode, page]);
   const [eventData, setEventData] = useState<{ events: (PhotoboothEvent & { photoCount: number })[]; activeEventId: string | null }>({ events: [], activeEventId: null });
   const [captureSessions, setCaptureSessions] = useState<import('../shared/contract').CaptureSessionRecord[]>([]);
   const [sessionsHasMore, setSessionsHasMore] = useState(false);

@@ -13,7 +13,7 @@ type Edit = { look: string; glam: number; brightness: number; contrast: number; 
 const NONE: Edit = { look: '', glam: 0, brightness: 0, contrast: 0, turn: 0 };
 
 /** Draws the photo with the edit applied, longest side at most `maxSide` (Infinity = full size). */
-function render(bitmap: ImageBitmap, edit: Edit, maxSide: number): HTMLCanvasElement {
+async function render(bitmap: ImageBitmap, edit: Edit, maxSide: number): Promise<HTMLCanvasElement> {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
   const sideways = edit.turn === 90 || edit.turn === 270;
@@ -24,7 +24,7 @@ function render(bitmap: ImageBitmap, edit: Edit, maxSide: number): HTMLCanvasEle
   context.drawImage(bitmap, -w / 2, -h / 2, w, h);
   context.setTransform(1, 0, 0, 1, 0, 0);
   const css = `${edit.look.startsWith('lut:') || filterCss(edit.look) === 'none' ? '' : filterCss(edit.look)} brightness(${1 + edit.brightness / 100}) contrast(${1 + edit.contrast / 100})`.trim();
-  applyLookToRegion(context, 0, 0, canvas.width, canvas.height, { css, lut: lutForFilter(edit.look), glam: edit.glam });
+  await applyLookToRegion(context, 0, 0, canvas.width, canvas.height, { css, lut: lutForFilter(edit.look), glam: edit.glam });
   return canvas;
 }
 
@@ -35,6 +35,7 @@ export function PhotoEditor({ th, photo, onClose, onSaved }: { th: boolean; phot
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const bitmap = useRef<ImageBitmap | null>(null);
+  const previewTicket = useRef(0);
   const luts = listLuts();
 
   useEffect(() => {
@@ -52,7 +53,8 @@ export function PhotoEditor({ th, photo, onClose, onSaved }: { th: boolean; phot
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (!bitmap.current) return;
-      try { setPreview(render(bitmap.current, edit, 1100).toDataURL('image/jpeg', 0.85)); } catch { setError(t('แสดงตัวอย่างไม่ได้', 'Could not draw the preview.')); }
+      const ticket = ++previewTicket.current; // a slower, older preview must not replace a newer one
+      void render(bitmap.current, edit, 1100).then(canvas => { if (ticket === previewTicket.current) setPreview(canvas.toDataURL('image/jpeg', 0.85)); }).catch(() => setError(t('แสดงตัวอย่างไม่ได้', 'Could not draw the preview.')));
     }, 120);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,7 +65,7 @@ export function PhotoEditor({ th, photo, onClose, onSaved }: { th: boolean; phot
     if (!bitmap.current || busy || !changed) return;
     setBusy(true); setError('');
     try {
-      const full = render(bitmap.current, edit, Number.POSITIVE_INFINITY);
+      const full = await render(bitmap.current, edit, Number.POSITIVE_INFINITY);
       const jpeg = await new Promise<Blob>((resolve, reject) => full.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.93));
       const result = await window.koko.saveEditedPhoto(photo.id, new Uint8Array(await jpeg.arrayBuffer()));
       let message = t('บันทึกรูปที่แต่งแล้ว (เก็บต้นฉบับไว้ด้วย)', 'Edited copy saved (the original is kept).');

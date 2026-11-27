@@ -54,3 +54,11 @@ test('glam smooths skin but keeps edges and non-skin colours', () => {
   assert.deepEqual([...shirt], [30, 90, 200, 255]);
   const off = new Uint8ClampedArray([224, 172, 140, 255]); applyGlam(off, blur, 0); assert.equal(off[0], 224);
 });
+
+test('glam with a person skin mask leaves skin-coloured walls alone', () => {
+  const px = new Uint8ClampedArray([224, 172, 140, 255, 224, 172, 140, 255]);
+  const blur = new Uint8ClampedArray([200, 150, 120, 255, 200, 150, 120, 255]);
+  applyGlam(px, blur, 1, 0, [0, 1]);
+  assert.equal(px[0], 224, 'mask 0 (a beige wall): untouched');
+  assert.ok(px[4] < 224, 'mask 1 (skin): smoothed');
+});

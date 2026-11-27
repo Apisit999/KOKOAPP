@@ -83,6 +83,10 @@ export type Bridge = {
   saveGuestAnswers(sessionId: string, answers: import('./guest-form').GuestAnswers): Promise<boolean>;
   /** Adds prints of a round to its total for the account's event report (best effort, retried when offline). */
   reportPrints(sessionId: string, copies: number): Promise<boolean>;
+  /** The owner's .cube looks (kept in the app data folder). */
+  listLuts(): Promise<import('./lut-file').StoredLut[]>;
+  saveLut(lut: import('./lut-file').StoredLut): Promise<void>;
+  removeLut(id: string): Promise<void>;
   saveVideo(webmBytes: Uint8Array, width: number, height: number, durationMs: number, captureAuthorization: string): Promise<SavedVideo>;
   readVideo(id: string): Promise<{ video: VideoRecord; webmBytes: Uint8Array }>;
   exportVideo(id: string): Promise<boolean>;

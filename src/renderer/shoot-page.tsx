@@ -39,6 +39,8 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const [tick, setTick] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
   const [snapping, setSnapping] = useState(false);
+  /** Window being shot again after all were filled (null = showing the finished set). */
+  const [redo, setRedo] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
@@ -154,7 +156,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     const index = current;
     setShots(list => list.map((b, i) => (i === index ? review.blob : b)));
     setUrls(list => list.map((u, i) => { if (i === index) { if (u) URL.revokeObjectURL(u); return review.url; } return u; }));
-    setReview(null);
+    setReview(null); setRedo(null);
     // Next empty window; stay put when all are filled.
     const filled = shots.map((b, i) => (i === index ? review.blob : b));
     const nextEmpty = filled.findIndex((b, i) => !b && i > index);
@@ -164,7 +166,6 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
 
   const complete = shots.length > 0 && shots.every(Boolean);
   // Every window filled: go straight to the finished picture and printing.
-  useEffect(() => { if (step === 'shoot' && complete && !review && !busy) void finish(); }, [complete, review, step]); // eslint-disable-line react-hooks/exhaustive-deps
   // The program window goes full screen while shooting and back afterwards.
   useEffect(() => {
     if (step !== 'shoot') return;
@@ -246,7 +247,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     if (step !== 'shoot') return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (review) keep(); else if (!complete) void shoot(); }
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (review) keep(); else if (!complete || redo !== null) void shoot(); }
       else if (e.key === 'r' || e.key === 'R') retake();
       else if (e.key === 'Escape') void exitShoot();
     };
@@ -297,12 +298,17 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     <ol className="shoot-dots" aria-label={t(`รูปที่ ${current + 1} จาก ${shots.length}`, `Photo ${current + 1} of ${shots.length}`)}>{shots.map((b, i) => <li key={i} className={b ? 'done' : i === current ? 'now' : ''} />)}</ol>
     <button className="shoot-exit" aria-label={t('ออก (Esc)', 'Exit (Esc)')} onClick={() => void exitShoot()}>×</button>
     {message && <p className="shoot-full-message" role="alert">{message}</p>}
+    {complete && redo === null && !review && !busy && tick === null && !snapping && <div className="shoot-check" role="group" aria-label={t('รูปครบแล้ว', 'All photos taken')}>
+      <p>{t('ครบแล้ว! แตะรูปที่อยากถ่ายใหม่ หรือไปพิมพ์ได้เลย', 'All done! Tap a photo to take it again, or go to print.')}</p>
+      <div className="shoot-check-row">{urls.map((url, index) => url && <button key={index} onClick={() => { setRedo(index); setCurrent(index); }} aria-label={t(`ถ่ายรูปที่ ${index + 1} ใหม่`, `Retake photo ${index + 1}`)}><img src={url} alt="" /><span>{t(`ถ่ายรูปที่ ${index + 1} ใหม่`, `Retake ${index + 1}`)}</span></button>)}</div>
+      <button className="shoot-pill" onClick={() => void finish()}>{message ? t('บันทึกอีกครั้ง แล้วไปพิมพ์', 'Save again and print') : t('เสร็จแล้ว ไปพิมพ์', 'Done, go to print')}</button>
+    </div>}
     <div className="shoot-full-controls">
       {review
         ? <><button className="shoot-pill ghost" onClick={retake}>{t('ถ่ายใหม่', 'Retake')}</button><button className="shoot-pill" onClick={keep}>{t('ใช้รูปนี้', 'Use this photo')}</button></>
         : busy ? <p className="shoot-full-busy">{t('กำลังจัดรูป…', 'Making your picture…')}</p>
         : snapping ? <p className="shoot-full-busy">{t('แชะ! กำลังถ่าย…', 'Snap! Taking the photo…')}</p>
-        : complete ? <button className="shoot-pill" onClick={() => void finish()}>{t('บันทึกอีกครั้ง แล้วไปพิมพ์', 'Save again and print')}</button>
+        : complete && redo === null ? null
         : tick === null && <button className="shoot-shutter-round" disabled={!cameraReady} onClick={() => void shoot()} aria-label={t('ถ่าย', 'Shoot')}><span>{t('ถ่าย', 'Shoot')}</span></button>}
     </div>
   </section>;

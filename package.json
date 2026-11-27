@@ -51,6 +51,7 @@
     "test:edited": "node --test tests/capture-session-edited.test.cjs",
     "test:guest-form": "node --test tests/guest-form.test.cjs",
     "test:cloud-prints": "node --test tests/studio-cloud-prints.test.cjs",
+    "test:lut-file": "node --test tests/lut-file.test.cjs",
     "test:chroma": "node --test tests/chroma-key.test.cjs",
     "test:ai-background": "node --test tests/person-mask.test.cjs tests/chroma-key.test.cjs",
     "test:gif": "node --test tests/gif-encoder.test.cjs tests/video-store.test.cjs tests/guest-gallery.test.cjs",

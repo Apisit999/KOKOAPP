@@ -14,17 +14,18 @@ export function skinLikeness(r: number, g: number, b: number): number {
 /**
  * Smooths `rgba` in place towards `blurred` (same size). `strength` 0..1. Pixels that differ a lot from the blur
  * are edges (eyes, lashes, lip lines) and are kept; `brighten` lifts skin a little for the classic glam look.
+ * `skin` (optional, one value 0..1 per pixel) is where a person model sees skin: walls and props in skin colours are left alone.
  */
-export function applyGlam(rgba: Uint8ClampedArray, blurred: Uint8ClampedArray, strength: number, brighten = 0.06) {
+export function applyGlam(rgba: Uint8ClampedArray, blurred: Uint8ClampedArray, strength: number, brighten = 0.06, skin?: ArrayLike<number>) {
   const k = Math.max(0, Math.min(1, strength));
   if (k === 0) return;
   for (let i = 0; i < rgba.length; i += 4) {
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
-    const skin = skinLikeness(r, g, b);
-    if (skin === 0) continue;
+    const tone = skinLikeness(r, g, b) * (skin ? skin[i / 4] : 1);
+    if (tone === 0) continue;
     const diff = (Math.abs(r - blurred[i]) + Math.abs(g - blurred[i + 1]) + Math.abs(b - blurred[i + 2])) / 3;
     const flat = diff >= 40 ? 0 : 1 - diff / 40; // strong local detail = an edge: leave it alone
-    const w = skin * flat * k;
+    const w = tone * flat * k;
     const lift = 1 + brighten * w;
     rgba[i] = Math.min(255, (r + (blurred[i] - r) * w) * lift);
     rgba[i + 1] = Math.min(255, (g + (blurred[i + 1] - g) * w) * lift);

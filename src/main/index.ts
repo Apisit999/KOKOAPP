@@ -40,6 +40,7 @@ import { KokoMemorySyncStore } from './services/koko-memory-sync-store';
 import { KokoMemoryApiClient, KokoMemoryApiError } from './services/koko-memory-client';
 import { PrintQueueStore, type PrintJob, type PrintOptionsSnapshot } from './services/print-queue';
 import { GuestExitPinStore } from './services/guest-exit-pin';
+import { MAX_STORED_LUTS, parseLutFile, validateStoredLut, type StoredLut } from '../shared/lut-file';
 import { buildProblemReport } from '../shared/problem-report';
 import os from 'node:os';
 
@@ -1668,6 +1669,28 @@ app.on('ready', () => {
     captureSessions().attachComposition(session.id, photo.id);
     return { id: photo.id, width: photo.width, height: photo.height, byteLength: photo.byteLength, sha256: photo.sha256, savedAt: photo.savedAt,
       ...(photo.eventId ? { eventId: photo.eventId } : {}) };
+  });
+  // The owner's .cube looks: one JSON file in the app data folder (written atomically, included in booth backups).
+  const lutFile = () => path.join(dataDir(), 'luts.json');
+  const readLuts = () => (existsSync(lutFile()) ? parseLutFile(readFileSync(lutFile(), 'utf8')) : []);
+  const writeLuts = (luts: StoredLut[]) => {
+    mkdirSync(dataDir(), { recursive: true });
+    const temporary = `${lutFile()}.tmp`;
+    writeFileSync(temporary, JSON.stringify({ version: 1, luts }), { encoding: 'utf8', mode: 0o600 });
+    renameSync(temporary, lutFile());
+  };
+  ipcMain.handle('koko:luts-list', event => { trusted(event); return readLuts(); });
+  ipcMain.handle('koko:lut-save', (event, value: unknown) => {
+    trusted(event);
+    const lut = validateStoredLut(value);
+    const luts = readLuts().filter(item => item.id !== lut.id);
+    if (luts.length >= MAX_STORED_LUTS) throw new Error(`Up to ${MAX_STORED_LUTS} LUTs; remove one first.`);
+    writeLuts([...luts, lut]);
+  });
+  ipcMain.handle('koko:lut-remove', (event, id: unknown) => {
+    trusted(event);
+    if (typeof id !== 'string') throw new Error('Invalid LUT id');
+    writeLuts(readLuts().filter(item => item.id !== id));
   });
   ipcMain.handle('koko:round-prints', (event, sessionId: unknown, copies: unknown) => {
     trusted(event);
