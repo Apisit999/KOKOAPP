@@ -13,7 +13,8 @@ const storageDir = path.join(output, 'photos');
 fs.mkdirSync(storageDir, { recursive: true });
 app.setPath('userData', path.join(output, 'profile'));
 let fontDialogFiles = [];
-dialog.showOpenDialog = async (_window, options) => (options && options.properties && options.properties.includes('multiSelections') ? { canceled: false, filePaths: fontDialogFiles } : { canceled: false, filePaths: [storageDir] });
+let folderDialogPath = null; // set by a phase that needs another folder (the camera export folder)
+dialog.showOpenDialog = async (_window, options) => (options && options.properties && options.properties.includes('multiSelections') ? { canceled: false, filePaths: fontDialogFiles } : { canceled: false, filePaths: [folderDialogPath ?? storageDir] });
 const report = { phase, steps: [], rendererErrors: [] };
 // Full-disk simulation (phase disk-full): fail photo-byte writes with ENOSPC after `fullAfter` successful ones.
 let fullAfter = Infinity; let fdWrites = 0; let failMode = 'all';
@@ -118,6 +119,88 @@ app.on('browser-window-created', (_event, win) => {
         const job = await evaluate(win, `window.koko.submitPrintImage(new Uint8Array(${JSON.stringify(png)}), { printerName: '__koko_simulated_printer__', paper: '4x6', landscape: false, copies: 1 })`);
         step('print', { status: job.status });
         if (job.status !== 'simulated') throw new Error(`Simulated print returned status ${job.status}`);
+      } else if (phase === 'remote-shutter') {
+        // Real-camera shutter with no camera: a fake digiCamControl web server saves a new JPEG into the camera export
+        // folder on every GET /?CMD=Capture, like digiCamControl does with a tethered camera.
+        const { nativeImage } = require('electron');
+        const cameraDir = path.join(output, 'camera-export'); fs.mkdirSync(cameraDir, { recursive: true });
+        const fake = { captures: 0, urls: [] };
+        const server = require('node:http').createServer((req, res) => {
+          fake.urls.push(req.url);
+          if (req.url !== '/?CMD=Capture') { res.statusCode = 404; res.end(); return; }
+          fake.captures++;
+          const n = fake.captures; const w = 1200; const h = 800; const px = Buffer.alloc(w * h * 4);
+          for (let i = 0; i < w * h; i++) { const x = i % w; px[i * 4] = (x + n * 60) % 256; px[i * 4 + 1] = (n * 90) % 256; px[i * 4 + 2] = 200; px[i * 4 + 3] = 255; }
+          // Written a moment after answering, as a real camera transfer arrives after the command returns.
+          setTimeout(() => fs.writeFileSync(path.join(cameraDir, `DSC_${String(n).padStart(4, '0')}.jpg`), nativeImage.createFromBitmap(px, { width: w, height: h }).toJPEG(90)), 700);
+          res.end('OK');
+        });
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        const shutterUrl = `http://127.0.0.1:${server.address().port}`;
+        try {
+          stage = 'setup';
+          await evaluate(win, `window.koko.saveSettings({ language: 'th', highContrast: false, fullscreen: false })`);
+          const license = await evaluate(win, `window.koko.claimFreeLicense()`);
+          if (license.state !== 'active') throw new Error('Free claim failed');
+          await evaluate(win, `window.koko.choosePhotoStorage()`);
+          const event = await evaluate(win, `window.koko.createEvent({ name: 'DSLR simulated event', date: null, notes: '' })`);
+          await evaluate(win, `window.koko.setActiveEvent(${JSON.stringify(event.id)})`);
+          folderDialogPath = cameraDir;
+          const watch = await evaluate(win, `window.koko.startCameraFolderWatch()`);
+          folderDialogPath = null;
+          step('folder-watch', { active: watch.active ?? watch.watching ?? null, folder: path.basename(watch.folderPath ?? '') });
+          stage = 'settings: test button';
+          await evaluate(win, `localStorage.setItem('koko.remoteShutter.v1', JSON.stringify({ enabled: true, url: ${JSON.stringify(shutterUrl)} }))`);
+          const bad = await evaluate(win, `window.koko.remoteShutter('http://192.168.1.50:5513')`);
+          step('refuses-other-computer', bad);
+          if (bad.ok !== false || bad.code !== 'invalid_url') throw new Error('Remote shutter accepted another computer');
+          await win.loadFile(html);
+          await wait(800);
+          await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ตั้งค่า'); if (b) b.click(); })()`);
+          await waitFor(win, `Boolean(document.querySelector('details.advanced-settings'))`, 'settings page', 10000);
+          await evaluate(win, `document.querySelector('details.advanced-settings').open = true`);
+          await waitFor(win, `document.body.innerText.includes('digiCamControl')`, 'remote shutter settings', 10000);
+          await evaluate(win, `(() => { const s = Array.from(document.querySelectorAll('.storage-settings')).find(x => x.innerText.includes('digiCamControl')); s.scrollIntoView(); })()`);
+          await wait(400); await shot(win, 'dslr-settings');
+          await evaluate(win, `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'ทดสอบถ่าย 1 รูป').click()`);
+          await waitFor(win, `document.body.innerText.includes('สั่งกล้องถ่ายแล้ว')`, 'test shot message', 10000);
+          step('test-button', { captures: fake.captures });
+          await wait(1500); // let the folder import take the test photo, so the round below starts from an empty queue
+          stage = 'round with the external camera';
+          await win.loadFile(html);
+          await wait(800);
+          await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ถ่ายภาพ'); if (b) b.click(); })()`);
+          await waitFor(win, `Boolean(document.querySelector('.camera-select-label select'))`, 'camera select', 15000);
+          await evaluate(win, `(() => { const s = document.querySelector('.camera-select-label select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '__external__'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+          await wait(1500);
+          step('external-sources', await evaluate(win, `Promise.allSettled([window.koko.getCameraUsbStatus(), window.koko.getCameraFolderWatchStatus(), window.koko.getPhoneCameraStatus()]).then(r => r.map(x => x.status === 'fulfilled' ? JSON.stringify(x.value).slice(0, 160) : 'ERR ' + String(x.reason).slice(0, 160)))`));
+          step('disc', await evaluate(win, `(() => { const d = document.querySelector('.capture-disc'); return d ? { disabled: d.disabled } : 'missing'; })()`));
+          await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture button enabled', 15000);
+          await clickButton(win, '.countdown-options button', '3 วิ');
+          await evaluate(win, `Array.from(document.querySelectorAll('[aria-label="จำนวนภาพต่อชุด"] button')).find(b => b.textContent.trim().startsWith('3')).click()`);
+          const before = fake.captures;
+          await evaluate(win, `document.querySelector('.capture-disc').click()`);
+          await waitFor(win, `Boolean(document.querySelector('.countdown-number, .countdown-overlay, [class*="countdown"]:not(.countdown-options)')) || /[123]/.test((document.querySelector('.capture-stage') || document.body).innerText)`, 'countdown', 5000).catch(() => undefined);
+          await wait(1200); await shot(win, 'dslr-countdown');
+          await waitFor(win, `Array.from(document.querySelectorAll('button')).some(b => /จบรอบ|Finish round/.test(b.textContent))`, 'review after 3 photos', 60000);
+          await wait(800); await shot(win, 'dslr-review');
+          const roundShots = fake.captures - before;
+          step('round', { shutterPresses: roundShots, urls: [...new Set(fake.urls)] });
+          if (roundShots !== 3) throw new Error(`Expected 3 shutter presses, got ${roundShots}`);
+          await evaluate(win, `Array.from(document.querySelectorAll('button')).find(b => /จบรอบ|Finish round/.test(b.textContent)).click()`);
+          await wait(1500);
+          const latest = (await evaluate(win, `window.koko.listCaptureSessions(5, 0)`))[0];
+          step('session', { status: latest?.status, photos: latest?.photoIds?.length });
+          if (!latest || latest.status !== 'confirmed' || latest.photoIds.length !== 3) throw new Error('Round was not confirmed with 3 camera photos');
+          stage = 'digiCamControl off';
+          server.close(); await wait(300);
+          await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'ready again', 20000);
+          await evaluate(win, `document.querySelector('.capture-disc').click()`);
+          await waitFor(win, `document.body.innerText.includes('ติดต่อ digiCamControl ไม่ได้')`, 'Thai error when digiCamControl is off', 20000);
+          await evaluate(win, `(document.querySelector('.capture-feedback') || document.body).scrollIntoView({ block: 'center' })`);
+          await wait(500); await shot(win, 'dslr-off-error');
+          step('off-error', { shown: true });
+        } finally { server.close(); }
       } else if (phase === 'guest') {
         stage = 'guest mode';
         await evaluate(win, `window.koko.setGuestExitPin(null, '718293')`).catch(() => undefined);
@@ -984,5 +1067,5 @@ function finish(code) {
   console.log(JSON.stringify(report, null, 2));
   app.exit(code);
 }
-setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud"].includes(phase) ? 900000 : 90000).unref();
+setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud", "remote-shutter"].includes(phase) ? 900000 : 90000).unref();
 require(path.join(archive, '.vite', 'build', 'main.cjs'));
