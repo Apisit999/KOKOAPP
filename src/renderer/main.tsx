@@ -16,6 +16,7 @@ import { PhotoEditor } from './photo-editor';
 import { loadLuts } from './lut-store';
 import { GuestFormSettingsSection } from './guest-form-ui';
 import { AttractOverlay, AttractSettingsSection } from './attract';
+import { RemoteShutterSettingsSection } from './remote-shutter';
 import { installTouchGuards, NumberPad, setGuestFacing, touchActive, TouchSettingControl } from './touch';
 
 installTouchGuards();
@@ -507,6 +508,7 @@ function App() {
           <GuestExtraShotsSettings th={th} />
           <TabletFrameSettings th={th} onMessage={setMessage} />
           <h3 className="advanced-group-title">{th ? 'รับภาพจากกล้อง' : 'Getting photos from cameras'}</h3>
+          <RemoteShutterSettingsSection th={th} onMessage={setMessage} />
           <PhoneCameraSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <FtpReceiverSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />
           <CameraUsbSettings th={th} storageReady={Boolean(photoStorage?.configured)} onMessage={setMessage} />

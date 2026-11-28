@@ -55,6 +55,7 @@ const bridge: Bridge = {
   },
   externalRoundStart: authorizationId => ipcRenderer.invoke('koko:external-round-start', authorizationId),
   externalRoundStop: () => ipcRenderer.invoke('koko:external-round-stop'),
+  remoteShutter: baseUrl => ipcRenderer.invoke('koko:remote-shutter', baseUrl),
   onExternalRoundPhoto: listener => {
     const handler = (_event: Electron.IpcRendererEvent, photo: Parameters<typeof listener>[0]) => listener(photo);
     ipcRenderer.on('koko:external-round-photo', handler);

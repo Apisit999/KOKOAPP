@@ -26,6 +26,7 @@ import { normalizedRectToPixels } from './template-layout';
 import { drawImageLayers, drawTextLayers, loadImageLayers } from './template-layers';
 import { ensureFonts, fontStack } from './fonts';
 import { cameraManager, hasLowPhotoStorage, formatStorageSpace, PhotoThumb } from './ui-common';
+import { loadRemoteShutter, shutterErrorText } from './remote-shutter';
 
 /**
  * The built-in sample photos are SVG. createImageBitmap cannot decode SVG in Electron's Chromium ("The source image could not be
@@ -33,6 +34,8 @@ import { cameraManager, hasLowPhotoStorage, formatStorageSpace, PhotoThumb } fro
  */
 const EXTERNAL_CAMERA_ID = '__external__';
 const EXTERNAL_PHOTO_WAIT_MS = 4 * 60_000;
+/** digiCamControl saves within seconds; past this the save folder is probably not the one KOKO imports from. */
+const AUTO_SHUTTER_PHOTO_WAIT_MS = 45_000;
 
 async function decodeSampleImage(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: 'image/svg+xml' }));
@@ -156,6 +159,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     const status: GuestDisplayPayload['status'] = reviewing ? 'review' : countdownValue !== null ? 'countdown' : capturing || recordingVideo ? 'capturing' : cameraState === 'ready' && !noSignal ? 'ready' : cameraState === 'connecting' || cameraState === 'searching' ? 'connecting' : 'disconnected';
     const message = reviewing
       ? roundCloudUploaded && roundShareUrl ? (th ? 'สแกน QR เพื่อรับภาพและวิดีโอ' : 'Scan the QR to receive your photos and videos') : (th ? 'กำลังเตรียมผลงาน กรุณารอสักครู่' : 'Preparing your captures. Please wait.')
+      : externalMode && capturing && loadRemoteShutter().enabled ? (th ? `ยิ้มเลย! กำลังถ่ายภาพที่ ${Math.max(captureProgress, 1)} จาก ${shotCount}` : `Smile! Taking photo ${Math.max(captureProgress, 1)} of ${photoCount}`)
       : externalMode && capturing ? (th ? `กดชัตเตอร์ที่กล้องได้เลย ภาพที่ ${Math.max(captureProgress, 1)} จาก ${shotCount}` : `Press the shutter on the camera. Photo ${Math.max(captureProgress, 1)} of ${photoCount}`)
       : cameraState === 'ready' && !noSignal ? (th ? 'พร้อมแล้ว เริ่มถ่ายได้เลย' : 'Ready when you are') : (th ? 'กรุณารอเจ้าหน้าที่ตรวจสอบกล้อง' : 'Please wait while the attendant checks the camera');
     guestDisplayPayloadRef.current = {
@@ -336,7 +340,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     setStream(null);
     setCameraState(devices.length ? 'detected' : 'not-found');
   };
-  function nextExternalPhoto(signal: AbortSignal): Promise<SavedPhoto> {
+  function nextExternalPhoto(signal: AbortSignal, waitMs = EXTERNAL_PHOTO_WAIT_MS): Promise<SavedPhoto> {
     return new Promise<SavedPhoto>((resolve, reject) => {
       const cleanup = () => { externalWakeRef.current = null; window.clearTimeout(timer); signal.removeEventListener('abort', onAbort); };
       const check = () => {
@@ -347,7 +351,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       const timer = window.setTimeout(() => {
         cleanup();
         reject(new Error(th ? 'รอรูปจากกล้องนานเกินไป ตรวจสาย USB หรือการตั้งค่าโฟลเดอร์ แล้วเริ่มรอบใหม่' : 'Timed out waiting for the camera photo. Check the USB cable or folder setting and start a new round.'));
-      }, EXTERNAL_PHOTO_WAIT_MS);
+      }, waitMs);
       signal.addEventListener('abort', onAbort, { once: true });
       externalWakeRef.current = check;
       check();
@@ -401,7 +405,10 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
       authorizationRef.current = grant.authorizationId;
       if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
       if (externalMode) await window.koko.externalRoundStart(grant.authorizationId);
-      for (let value = externalMode ? 0 : countdown; value > 0; value--) {
+      // digiCamControl on: the real camera gets the same countdowns as a webcam, and KOKO presses its shutter.
+      const remote = loadRemoteShutter();
+      const autoShutter = externalMode && remote.enabled;
+      for (let value = externalMode && !autoShutter ? 0 : countdown; value > 0; value--) {
         setCountdownValue(value);
         await waitForCaptureDelay(1000, controller.signal);
       }
@@ -411,14 +418,20 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');
           setCaptureProgress(index + 1);
           // Every photo after the first gets its own countdown, so guests can change pose between shots.
-          if (index > 0 && !externalMode) {
+          if (index > 0 && (!externalMode || autoShutter)) {
             if (countdown > 0) {
               for (let value = countdown; value > 0; value--) { setCountdownValue(value); await waitForCaptureDelay(1000, controller.signal); }
               setCountdownValue(null);
             } else await waitForCaptureDelay(650, controller.signal);
           }
           let saved: SavedPhoto;
-          if (externalMode) saved = await nextExternalPhoto(controller.signal);
+          if (externalMode) {
+            if (autoShutter) {
+              const shot = await window.koko.remoteShutter(remote.url);
+              if (!shot.ok) throw new Error(shutterErrorText(shot.code, th));
+            }
+            saved = await nextExternalPhoto(controller.signal, autoShutter ? AUTO_SHUTTER_PHOTO_WAIT_MS : undefined);
+          }
           else {
             let blob = await cameraManager.captureStill(video!, stream!);
             if (controller.signal.aborted) throw new DOMException('Capture canceled', 'AbortError');

@@ -96,6 +96,8 @@ export type Bridge = {
   onPhotoCloudProgress(listener: (progress: PhotoCloudProgress) => void): () => void;
   externalRoundStart(captureAuthorization: string): Promise<boolean>;
   externalRoundStop(): Promise<boolean>;
+  /** Takes a picture on the real camera through digiCamControl on this computer. */
+  remoteShutter(baseUrl: string): Promise<{ ok: true } | { ok: false; code: 'invalid_url' | 'not_running' | 'timeout' | 'refused' }>;
   onExternalRoundPhoto(listener: (photo: SavedPhoto) => void): () => void;
   getGalleryStatus(): Promise<GalleryInfo>;
   configureGallery(settings: { enabled: boolean; publicBaseUrl?: string | null; ttlDays?: number }): Promise<GalleryInfo>;

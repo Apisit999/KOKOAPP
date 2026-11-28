@@ -43,6 +43,7 @@ import { GuestExitPinStore } from './services/guest-exit-pin';
 import { MAX_STORED_LUTS, parseLutFile, validateStoredLut, type StoredLut } from '../shared/lut-file';
 import { buildProblemReport } from '../shared/problem-report';
 import os from 'node:os';
+import { triggerShutter, ShutterError } from './services/remote-shutter';
 
 const stagingBuild = process.env.KOKO_BUILD_CHANNEL === 'staging';
 if (stagingBuild) {
@@ -1178,6 +1179,12 @@ app.on('ready', () => {
     return true;
   });
   ipcMain.handle('koko:external-round-stop', event => { trusted(event); externalRoundAuthorization = null; return true; });
+  // Real camera shutter through digiCamControl (this computer only). Returns an error code instead of throwing, so the page can show its own Thai text.
+  ipcMain.handle('koko:remote-shutter', async (event, baseUrl: unknown) => {
+    trusted(event);
+    try { await triggerShutter(baseUrl); return { ok: true as const }; }
+    catch (error) { const code = error instanceof ShutterError ? error.code : 'not_running'; log('remote-shutter-failed', undefined, { code }); return { ok: false as const, code }; }
+  });
   ipcMain.handle('koko:camera-usb-status', event => { trusted(event); return cameraUsbStatus(); });
   ipcMain.handle('koko:camera-usb-start', event => { trusted(event); return startCameraUsb(); });
   ipcMain.handle('koko:camera-usb-stop', event => { trusted(event); stopCameraUsb(); writeCameraUsbEnabled(false); return cameraUsbStatus(); });
