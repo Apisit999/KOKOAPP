@@ -58,7 +58,7 @@ test('virtual printer over a real socket: the bytes that arrive on the LAN port 
 test('virtual printer over the serial path: the same bytes reach the COM port writer', async () => {
   const { sendToSerialPrinter } = require('../src/main/services/receipt-printers.ts');
   let written;
-  await sendToSerialPrinter('COM4', buildReceipt(full()), {}, async () => '', async (path, data) => { written = { path, data }; });
+  await sendToSerialPrinter('COM4', buildReceipt(full()), {}, async () => '', async (path, data) => { written = { path, data }; }, 'win32');
   assert.equal(written.path, String.raw`\\.\COM4`);
   assert.deepEqual(emulate(written.data).problems, []);
 });
