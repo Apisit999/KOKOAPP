@@ -11,7 +11,9 @@ export type GuestFormSettings = {
   /** Print the guest's signature in the corner of the framed picture. */
   signatureOnPhoto: boolean;
 };
-export type GuestAnswers = { accepted: boolean; fields: { label: string; value: string }[]; signature?: string; at: string };
+export type GuestAnswers = { accepted: boolean; fields: { label: string; value: string }[]; signature?: string; at: string;
+  /** The agreement text the guest saw (kept with the answers, so it is clear what they agreed to). */
+  agreement?: string };
 
 export const GUEST_FORM_KEY = 'koko.guest-form.v1';
 export const MAX_QUESTIONS = 3;
@@ -73,7 +75,8 @@ export function validateGuestAnswers(value: unknown): GuestAnswers {
     signature = item.signature;
   }
   const at = typeof item.at === 'string' && Number.isFinite(Date.parse(item.at)) ? item.at : new Date().toISOString();
-  return { accepted: item.accepted, fields, ...(signature ? { signature } : {}), at };
+  const agreement = text(item.agreement, 600);
+  return { accepted: item.accepted, fields, ...(signature ? { signature } : {}), at, ...(agreement ? { agreement } : {}) };
 }
 
 /** One CSV for all rounds: time, round, agreed, the answers (by question label) and whether a signature exists. */

@@ -10,6 +10,8 @@ import { confirmDialog } from './touch';
 import { friendlyErrorText } from './error-text';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
 import { allowedCopies, printsLeft } from '../shared/print-limits';
+import { GuestFormDialog, loadGuestForm, stampSignature } from './guest-form-ui';
+import type { GuestAnswers } from '../shared/guest-form';
 
 /**
  * On-site shooting, operator-driven: pick a prepared frame, press shoot, a 3-second countdown, look at the photo, keep it or
@@ -52,6 +54,9 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const [cloud, setCloud] = useState<'idle' | 'uploading' | 'done' | 'offline'>('idle');
   const video = useRef<HTMLVideoElement | null>(null);
   const shooting = useRef(false);
+  /** The guest form (agreement / PDPA, questions, signature) is filled before the frame opens, when the owner turned it on. */
+  const [formFor, setFormFor] = useState<GuestTemplate | null>(null);
+  const answers = useRef<GuestAnswers | null>(null);
   const auto = loadAutoMode();
   const limits = loadPrintLimits();
   const [eventUsed, setEventUsed] = useState(() => eventPrinted(eventId));
@@ -129,10 +134,11 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     setUrls(list => { list.forEach(u => u && URL.revokeObjectURL(u)); return []; });
     setReview(r => { if (r) URL.revokeObjectURL(r.url); return null; });
     setResult(r => { if (r) URL.revokeObjectURL(r.url); return null; });
-    setShots([]); setCurrent(0); setPrinted(0); setCopies(1); setMessage(''); setShare(null); setSessionId(''); setCloud('idle'); setStep('frame');
+    setShots([]); setCurrent(0); setPrinted(0); setCopies(1); setMessage(''); setShare(null); setSessionId(''); setCloud('idle'); setStep('frame'); answers.current = null;
   }, []);
 
   function chooseFrame(item: GuestTemplate) {
+    if (storageReady && loadGuestForm().enabled && !answers.current) { setFormFor(item); return; }
     if (!storageReady) { setMessage(t('เลือกโฟลเดอร์เก็บภาพก่อน (หน้า "เริ่มงาน")', 'Choose a photo storage folder first (Start page).')); return; }
     setTemplate(item); setShots(Array(item.count).fill(null)); setUrls(Array(item.count).fill(null)); setCurrent(0); setReview(null); setMessage(''); setStep('shoot');
   }
@@ -185,6 +191,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     setBusy(true); setMessage('');
     try {
       const grant = await window.koko.beginCapture(template.count, template, 'photo');
+      if (answers.current) void window.koko.saveGuestAnswers(grant.sessionId, answers.current).catch(() => setMessage(t('บันทึกคำตอบของแขกไม่สำเร็จ', 'Could not save the guest answers.')));
       const records: PhotoRecord[] = [];
       for (const shot of shots as Blob[]) {
         // The template look goes onto each photo before saving, so the photos in the cloud / QR page match the print.
@@ -197,6 +204,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       await window.koko.completeCaptureSession(grant.sessionId, 'review');
       const canvas = document.createElement('canvas');
       await drawComposition(canvas, records, template, th, { lookApplied: true });
+      if (answers.current?.signature && loadGuestForm().signatureOnPhoto) await stampSignature(canvas, answers.current.signature, template.background);
       // The finished picture goes into the library and the guest's QR page too (not only on paper).
       try { const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.94)); await window.koko.saveComposition(new Uint8Array(await jpeg.arrayBuffer()), grant.sessionId); } catch { setMessage(t('บันทึกรูปแล้ว แต่เก็บสำเนารูปที่จัดเสร็จไม่สำเร็จ', 'Photos saved, but the copy of the finished picture was not.')); }
       await window.koko.completeCaptureSession(grant.sessionId, 'confirmed');
@@ -264,6 +272,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       : <div className="shoot-frames">{templates.map(item => <button key={item.id} className="shoot-frame" onClick={() => chooseFrame(item)}>
           {thumbs[item.id] ? <img src={thumbs[item.id]} alt="" /> : <span className="shoot-frame-blank" />}
           <b>{item.name}</b><small>{t(`${item.count} รูป`, `${item.count} ${item.count === 1 ? 'photo' : 'photos'}`)}</small></button>)}</div>}
+    {formFor && <GuestFormDialog th={th} form={loadGuestForm()} onCancel={() => setFormFor(null)} onDone={given => { const item = formFor; answers.current = given; setFormFor(null); chooseFrame(item); }} />}
   </section>;
 
   if (step === 'done' && result) return <section className="shoot-page shoot-done">

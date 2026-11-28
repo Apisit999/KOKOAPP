@@ -15,7 +15,10 @@ export type StudioCloudPhoto = { id: string; bytes: Uint8Array; kind?: 'gif' };
  */
 export type StudioShare = { url: string; expiresAt: string; revoked: boolean; token?: string; registered?: boolean; shortCode?: string; eventUrl?: string;
   /** Prints made for this round on this booth, and how many of them the account already knows about. */
-  prints?: number; printsSent?: number };
+  prints?: number; printsSent?: number;
+  /** The guest's form answers waiting to reach the account (removed once sent). No signature picture, only whether one was given. */
+  answers?: StudioBoothAnswers };
+export type StudioBoothAnswers = { accepted: boolean; agreement: string; fields: { label: string; value: string }[]; signed: boolean; at: string };
 /** cloudReady: this booth has reached the customer's cloud at least once, so links made offline will work. */
 type Index = { schemaVersion: 1; events: Record<string, string>; uploaded: string[]; shares: Record<string, StudioShare>; cloudReady?: boolean };
 const SESSION_LINK_DAYS = 30;
@@ -213,6 +216,8 @@ export class StudioCloudClient {
     const latest = current.shares[sessionId];
     if (!latest || latest.token !== saved.token) return;
     this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...latest, registered: true, shortCode: made.shortCode, eventUrl: made.eventUrl, expiresAt: made.expiresAt } } });
+    // Answers given before the round started were waiting for the server to know it.
+    if (latest.answers) void this.flushAnswers().catch(() => undefined);
   }
 
   /** Counts prints of a round that has a cloud link. Returns false when the round is not in the cloud (nothing to report). */
@@ -234,6 +239,34 @@ export class StudioCloudClient {
         await this.send('/v1/desktop/cloud/sessions/prints', { sessionId, total: share.prints ?? 0 });
         const current = this.read(); const latest = current.shares[sessionId];
         if (latest) this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...latest, printsSent: Math.max(latest.printsSent ?? 0, share.prints ?? 0) } } });
+        sent++;
+      } catch { /* offline or the round is gone: the next pass tries again */ }
+    }
+    return sent;
+  }
+
+  /** Keeps a round's form answers to send. Returns false when the round is not in the cloud (they stay on this PC only). */
+  setAnswers(sessionId: string, answers: StudioBoothAnswers) {
+    const current = this.read();
+    const share = current.shares[sessionId];
+    if (!share) return false;
+    this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...share, answers } } });
+    return true;
+  }
+
+  /** Sends waiting answers of registered rounds; each is removed from the queue once the account has it. */
+  async flushAnswers() {
+    const pending = Object.entries(this.read().shares).filter(([, share]) => share.registered && !share.revoked && share.answers);
+    let sent = 0;
+    for (const [sessionId, share] of pending) {
+      try {
+        await this.send('/v1/desktop/cloud/sessions/answers', { sessionId, answers: share.answers });
+        const current = this.read(); const latest = current.shares[sessionId];
+        // Only clear what was sent: answers replaced meanwhile wait for the next pass.
+        if (latest?.answers && JSON.stringify(latest.answers) === JSON.stringify(share.answers)) {
+          const rest: StudioShare = { ...latest }; delete rest.answers;
+          this.write({ ...current, shares: { ...current.shares, [sessionId]: rest } });
+        }
         sent++;
       } catch { /* offline or the round is gone: the next pass tries again */ }
     }

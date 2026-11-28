@@ -16,7 +16,7 @@ import { boomerangOrder, encodeGif, type GifFrame } from '../shared/gif-encoder'
 import { AUTO_MODE_KEY, autoFinishDelay, normalizeAutoMode, shouldAutoPrint } from '../shared/auto-mode';
 import { allowedCopies, printsLeft } from '../shared/print-limits';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
-import { GuestFormDialog, loadGuestForm } from './guest-form-ui';
+import { GuestFormDialog, loadGuestForm, stampSignature } from './guest-form-ui';
 import type { GuestAnswers } from '../shared/guest-form';
 
 const loadAutoMode = () => { try { return normalizeAutoMode(JSON.parse(localStorage.getItem(AUTO_MODE_KEY) ?? 'null')); } catch { return normalizeAutoMode(null); } };
@@ -599,21 +599,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
           await drawComposition(canvas, composeRecords, guestTemplate, th, { lookApplied: !externalMode });
           // The guest's signature in the bottom-right corner, when the owner asked for it.
           const signature = answersRef.current?.signature;
-          if (signature && loadGuestForm().signatureOnPhoto) {
-            try {
-              const mark = await createImageBitmap(await (await fetch(signature)).blob());
-              const context = canvas.getContext('2d');
-              const w = Math.round(canvas.width * 0.24), h = Math.round(w * mark.height / mark.width);
-              if (context) {
-                // Dark ink on a light frame; on a dark frame the ink turns white so it stays readable.
-                const hex = /^#[0-9a-f]{6}$/i.test(guestTemplate.background) ? guestTemplate.background : '#ffffff';
-                const light = (parseInt(hex.slice(1, 3), 16) * 299 + parseInt(hex.slice(3, 5), 16) * 587 + parseInt(hex.slice(5, 7), 16) * 114) / 1000 > 140;
-                context.save(); context.globalCompositeOperation = light ? 'multiply' : 'screen'; context.filter = light ? 'none' : 'invert(1)'; context.globalAlpha = 0.95;
-                context.drawImage(mark, canvas.width - w - Math.round(canvas.width * 0.03), canvas.height - h - Math.round(canvas.height * 0.015), w, h); context.restore();
-              }
-              mark.close();
-            } catch { /* the picture is still fine without the signature */ }
-          }
+          if (signature && loadGuestForm().signatureOnPhoto) await stampSignature(canvas, signature, guestTemplate.background);
           const [blob, jpegBlob] = await Promise.all([
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not create the composed image')), 'image/png')),
             new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the composed image')), 'image/jpeg', 0.94))

@@ -201,6 +201,62 @@ app.on('browser-window-created', (_event, win) => {
           await wait(500); await shot(win, 'dslr-off-error');
           step('off-error', { shown: true });
         } finally { server.close(); }
+      } else if (phase === 'guest-form') {
+        // Form before the round on the on-site shoot page, answers kept with the round, signature-free CSV export saved to disk.
+        stage = 'setup';
+        await evaluate(win, `window.koko.saveSettings({ language: 'th', highContrast: false, fullscreen: false })`);
+        if ((await evaluate(win, `window.koko.claimFreeLicense()`)).state !== 'active') throw new Error('Free claim failed');
+        await evaluate(win, `window.koko.choosePhotoStorage()`);
+        const event = await evaluate(win, `window.koko.createEvent({ name: 'Guest form event', date: null, notes: '' })`);
+        await evaluate(win, `window.koko.setActiveEvent(${JSON.stringify(event.id)})`);
+        await evaluate(win, `localStorage.setItem('koko.guest-form.v1', JSON.stringify({ enabled: true, agreement: 'ยินยอมให้ใช้รูปถ่าย (PDPA)', questions: [{ label: 'ชื่อเล่น', kind: 'text', options: [], required: true }], signature: false, signatureOnPhoto: false }))`);
+        await win.loadFile(html, { query: { camera: 'simulated' } });
+        await wait(800);
+        stage = 'ready-made frame';
+        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'เริ่มงาน'); if (b) b.click(); })()`);
+        await waitFor(win, `Boolean(document.querySelector('[aria-label="กรอบสำเร็จรูป"] button'))`, 'ready-made frames', 10000);
+        await evaluate(win, `document.querySelector('[aria-label="กรอบสำเร็จรูป"] button').click()`);
+        await wait(800);
+        stage = 'on-site shoot: form';
+        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ถ่ายหน้างาน'); if (b) b.click(); })()`);
+        await waitFor(win, `Boolean(document.querySelector('.shoot-frame'))`, 'frame list', 10000);
+        const frameCount = await evaluate(win, `Number((document.querySelector('.shoot-frame small') || {}).textContent?.match(/\\d+/)?.[0] || 0)`);
+        await evaluate(win, `document.querySelector('.shoot-frame').click()`);
+        await waitFor(win, `Boolean(document.querySelector('.guest-form'))`, 'guest form dialog', 5000);
+        await evaluate(win, `Array.from(document.querySelectorAll('.guest-form-actions button')).find(b => b.textContent.trim() === 'เริ่มถ่ายเลย').click()`);
+        await wait(300);
+        const blocked = await evaluate(win, `({ dialog: Boolean(document.querySelector('.guest-form')), error: Boolean(document.querySelector('.guest-form-error')) })`);
+        step('form-blocks-empty', blocked);
+        if (!blocked.dialog || !blocked.error) throw new Error('The form let an empty answer through');
+        await evaluate(win, `(() => { const i = document.querySelector('.guest-form input:not([type=checkbox])'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'บีบี'); i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.guest-form-agree input').click(); })()`);
+        await wait(200); await shot(win, 'form-filled');
+        await evaluate(win, `Array.from(document.querySelectorAll('.guest-form-actions button')).find(b => b.textContent.trim() === 'เริ่มถ่ายเลย').click()`);
+        await waitFor(win, `!document.querySelector('.guest-form') && Boolean(document.querySelector('.shoot-shutter-round'))`, 'shoot step after the form', 10000);
+        stage = 'on-site shoot: photos';
+        await waitFor(win, `!document.querySelector('.shoot-shutter-round').disabled`, 'camera ready', 20000);
+        const press = `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }))`;
+        for (let i = 0; i < frameCount; i++) { await evaluate(win, press); await wait(4800); await evaluate(win, press); await wait(700); }
+        await waitFor(win, `Array.from(document.querySelectorAll('.shoot-pill')).some(b => b.textContent.includes('เสร็จแล้ว'))`, 'finish button', 10000);
+        await evaluate(win, `Array.from(document.querySelectorAll('.shoot-pill')).find(b => b.textContent.includes('เสร็จแล้ว')).click()`);
+        await waitFor(win, `Boolean(document.querySelector('.shoot-done'))`, 'finished picture', 30000);
+        await wait(800); await shot(win, 'shoot-done');
+        const latest = (await evaluate(win, `window.koko.listCaptureSessions(5, 0)`))[0];
+        step('round', { status: latest?.status, photos: latest?.photoIds?.length, answers: latest?.guestAnswers ? { accepted: latest.guestAnswers.accepted, fields: latest.guestAnswers.fields, agreement: latest.guestAnswers.agreement } : null });
+        if (!latest?.guestAnswers || latest.guestAnswers.fields[0]?.value !== 'บีบี' || !latest.guestAnswers.accepted || !latest.guestAnswers.agreement) throw new Error('Answers were not kept with the on-site round');
+        stage = 'CSV export';
+        const csvDir = path.join(output, 'downloads'); fs.mkdirSync(csvDir, { recursive: true });
+        let savedCsv = null;
+        win.webContents.session.once('will-download', (_e, item) => { savedCsv = path.join(csvDir, item.getFilename()); item.setSavePath(savedCsv); });
+        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ตั้งค่า'); if (b) b.click(); })()`);
+        await waitFor(win, `Boolean(document.querySelector('details.advanced-settings'))`, 'settings page', 10000);
+        await evaluate(win, `document.querySelector('details.advanced-settings').open = true`);
+        await evaluate(win, `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'ส่งออกคำตอบแขก (CSV)').click()`);
+        await waitFor(win, `true`, 'x', 100); const end = Date.now() + 10000;
+        while (Date.now() < end && !(savedCsv && fs.existsSync(savedCsv) && fs.statSync(savedCsv).size > 0)) await wait(200);
+        if (!savedCsv || !fs.existsSync(savedCsv)) throw new Error('The CSV was not saved');
+        const csv = fs.readFileSync(savedCsv, 'utf8');
+        step('csv', { file: path.basename(savedCsv), lines: csv.trim().split(/\r?\n/).length, header: csv.split(/\r?\n/)[0], hasAnswer: csv.includes('บีบี') });
+        if (!csv.includes('บีบี') || !csv.startsWith('﻿')) throw new Error('CSV is missing the answer or the Excel BOM');
       } else if (phase === 'guest') {
         stage = 'guest mode';
         await evaluate(win, `window.koko.setGuestExitPin(null, '718293')`).catch(() => undefined);
@@ -1067,5 +1123,5 @@ function finish(code) {
   console.log(JSON.stringify(report, null, 2));
   app.exit(code);
 }
-setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud", "remote-shutter"].includes(phase) ? 900000 : 90000).unref();
+setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud", "remote-shutter", "guest-form"].includes(phase) ? 900000 : 90000).unref();
 require(path.join(archive, '.vite', 'build', 'main.cjs'));

@@ -485,6 +485,7 @@ async function recoverStudioCloudPending() {
   try {
     // Print totals that could not be sent earlier (offline) go with the regular recovery pass.
     void studioCloud().flushPrints().catch(() => undefined);
+    void studioCloud().flushAnswers().catch(() => undefined);
     await recoverStudioCloudSessions({
       sessions: captureSessions().listForCloudRecovery().map(item => ({ ...item, gifIds: galleryGifIds(item) })),
       pendingIds: sessions => studioCloud().pendingSessionIds(sessions),
@@ -1709,7 +1710,11 @@ app.on('ready', () => {
   ipcMain.handle('koko:session-guest-answers', (event, sessionId: unknown, answers: unknown) => {
     trusted(event);
     if (typeof sessionId !== 'string') throw new Error('Invalid capture session ID');
-    captureSessions().setGuestAnswers(sessionId, answers as never);
+    const saved = captureSessions().setGuestAnswers(sessionId, answers as never).guestAnswers;
+    // Rounds with a cloud link also send the answers to the account (event report); the signature picture stays here.
+    if (saved && studioCloud().setAnswers(sessionId, { accepted: saved.accepted, agreement: saved.agreement ?? '', fields: saved.fields, signed: Boolean(saved.signature), at: saved.at }) && net.isOnline()) {
+      void studioCloud().flushAnswers().catch(() => undefined);
+    }
     return true;
   });
   // Edited copy of a library photo (after the event). The original is kept; the copy joins the photo's round, if any.

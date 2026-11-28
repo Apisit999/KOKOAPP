@@ -29,7 +29,7 @@ export function GuestFormDialog({ th, form, onDone, onCancel }: { th: boolean; f
   function submit() {
     setTried(true);
     if (missing.length) return;
-    onDone({ accepted: form.agreement ? accepted : true, fields: form.questions.map(q => ({ label: q.label, value: (values[q.id] ?? '').trim() })), ...(signature ? { signature } : {}), at: new Date().toISOString() });
+    onDone({ accepted: form.agreement ? accepted : true, ...(form.agreement ? { agreement: form.agreement } : {}), fields: form.questions.map(q => ({ label: q.label, value: (values[q.id] ?? '').trim() })), ...(signature ? { signature } : {}), at: new Date().toISOString() });
   }
   const field = (q: GuestQuestion) => <div key={q.id} className={`guest-form-field ${tried && missing.includes(q.id) ? 'missing' : ''}`}>
     <span>{q.label}{q.required ? ' *' : ''}</span>
@@ -67,7 +67,7 @@ export function GuestFormSettingsSection({ th, onMessage }: { th: boolean; onMes
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     onMessage(th ? `ส่งออกคำตอบ ${rows.length} รอบ` : `Exported answers from ${rows.length} rounds.`);
   }
-  return <section className="storage-settings"><div><strong>{th ? 'แบบฟอร์มก่อนถ่าย (โหมดแขก)' : 'Form before the round (guest mode)'}</strong>
+  return <section className="storage-settings"><div><strong>{th ? 'แบบฟอร์มก่อนถ่าย (โหมดแขก และ ถ่ายหน้างาน)' : 'Form before the round (guest mode and on-site shoot)'}</strong>
     <p>{th ? 'ให้แขกกดยอมรับข้อตกลง/PDPA ตอบคำถามสั้นๆ และเซ็นชื่อก่อนเริ่มถ่าย คำตอบเก็บกับรอบถ่าย ส่งออกเป็น CSV ได้ ลบรอบแล้วคำตอบหายด้วย' : 'Guests accept an agreement / PDPA consent, answer short questions and sign before the round. Answers stay with the round, export as CSV and are deleted with the round.'}</p>
     <label className="audio-toggle"><input type="checkbox" checked={form.enabled} onChange={event => save({ ...form, enabled: event.target.checked })} /> <span>{th ? 'เปิดแบบฟอร์มก่อนถ่าย' : 'Show the form before each round'}</span></label>
     {form.enabled && <>
@@ -84,4 +84,20 @@ export function GuestFormSettingsSection({ th, onMessage }: { th: boolean; onMes
     </>}
     <button className="camera-secondary" onClick={() => void exportCsv()}>{th ? 'ส่งออกคำตอบแขก (CSV)' : 'Export guest answers (CSV)'}</button>
   </div></section>;
+}
+
+/** The guest's signature in the bottom-right corner of the finished picture: dark ink on a light frame, white ink on a dark one. */
+export async function stampSignature(canvas: HTMLCanvasElement, signature: string, background: string) {
+  try {
+    const mark = await createImageBitmap(await (await fetch(signature)).blob());
+    const context = canvas.getContext('2d');
+    const w = Math.round(canvas.width * 0.24), h = Math.round(w * mark.height / mark.width);
+    if (context) {
+      const hex = /^#[0-9a-f]{6}$/i.test(background) ? background : '#ffffff';
+      const light = (parseInt(hex.slice(1, 3), 16) * 299 + parseInt(hex.slice(3, 5), 16) * 587 + parseInt(hex.slice(5, 7), 16) * 114) / 1000 > 140;
+      context.save(); context.globalCompositeOperation = light ? 'multiply' : 'screen'; context.filter = light ? 'none' : 'invert(1)'; context.globalAlpha = 0.95;
+      context.drawImage(mark, canvas.width - w - Math.round(canvas.width * 0.03), canvas.height - h - Math.round(canvas.height * 0.015), w, h); context.restore();
+    }
+    mark.close();
+  } catch { /* the picture is still fine without the signature */ }
 }
