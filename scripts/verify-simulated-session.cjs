@@ -12,6 +12,15 @@ const output = path.resolve(outputArg);
 const storageDir = path.join(output, 'photos');
 fs.mkdirSync(storageDir, { recursive: true });
 app.setPath('userData', path.join(output, 'profile'));
+// KOKO_QA_MACHINE_GUID: the app sees this test machine instead of the real computer, so a staging test gets its own
+// free licence and never touches the licence (and account) of whoever uses this PC.
+if (process.env.KOKO_QA_MACHINE_GUID) {
+  const childProcess = require('node:child_process'); const realExec = childProcess.execFileSync;
+  childProcess.execFileSync = function (file, args, ...rest) {
+    if (/^reg(\.exe)?$/i.test(String(file)) && Array.isArray(args) && args.includes('MachineGuid')) return `    MachineGuid    REG_SZ    ${process.env.KOKO_QA_MACHINE_GUID}\r\n`;
+    return realExec.call(this, file, args, ...rest);
+  };
+}
 let fontDialogFiles = [];
 let folderDialogPath = null; // set by a phase that needs another folder (the camera export folder)
 dialog.showOpenDialog = async (_window, options) => (options && options.properties && options.properties.includes('multiSelections') ? { canceled: false, filePaths: fontDialogFiles } : { canceled: false, filePaths: [folderDialogPath ?? storageDir] });
@@ -72,6 +81,8 @@ app.on('browser-window-created', (_event, win) => {
   if (started) return;
   started = true;
   win.webContents.on('console-message', (_event, details) => { if (details?.level === 'error') report.rendererErrors.push(details.message); });
+  // Refuse to run when the app would use any profile but the test one.
+  if (path.resolve(app.getPath('userData')) !== path.resolve(output, 'profile')) { report.failure = 'Refused: app profile is ' + app.getPath('userData'); finish(1); return; }
   win.webContents.once('did-finish-load', async () => {
     try {
       const html = path.join(archive, '.vite', 'renderer', 'main_window', 'index.html');
@@ -201,6 +212,82 @@ app.on('browser-window-created', (_event, win) => {
           await wait(500); await shot(win, 'dslr-off-error');
           step('off-error', { shown: true });
         } finally { server.close(); }
+      } else if (phase === 'staging-cloud') {
+        // Real staging cloud: link this (test) machine to a test account, shoot a round, check the photos reached
+        // the account, the guest link (QR) opens them, and the form answers and print count arrive in the event report.
+        // Needs KOKO_QA_MACHINE_GUID and KOKO_QA_ACCOUNT (JSON file: email, password, apiKey, origin).
+        const account = JSON.parse(fs.readFileSync(process.env.KOKO_QA_ACCOUNT, 'utf8'));
+        const idToken = async () => (await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${account.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: account.email, password: account.password, returnSecureToken: true }) })).json()).idToken;
+        const api = async (method, route, body) => { const r = await fetch(`${account.origin}/api/studio/${route}`, { method, headers: { Authorization: 'Bearer ' + await idToken(), Origin: account.origin, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+        stage = 'setup';
+        await evaluate(win, `window.koko.saveSettings({ language: 'th', highContrast: false, fullscreen: false })`);
+        await evaluate(win, `window.koko.choosePhotoStorage()`);
+        const claimed = await evaluate(win, `window.koko.claimFreeLicense()`);
+        step('free-licence', { state: claimed.state, features: claimed.features });
+        stage = 'link to the test account';
+        const begin = await evaluate(win, `window.koko.beginLicenseAccountLink()`);
+        const approved = await api('POST', 'account/link', { action: 'approve', userCode: begin.userCode });
+        step('approve', { status: approved.status, body: approved.body });
+        if (approved.status !== 200) throw new Error('Link approval failed: ' + JSON.stringify(approved.body));
+        let linked = null;
+        for (let i = 0; i < 20 && !linked; i++) { const r = await evaluate(win, `window.koko.pollLicenseAccountLink()`); if (r.status === 'approved') linked = r.license; else await wait(1500); }
+        step('linked', { state: linked?.state, features: linked?.features });
+        if (!linked?.features?.includes('cloud_sync')) throw new Error('Linked licence has no cloud: ' + JSON.stringify(linked));
+        stage = 'album';
+        await evaluate(win, `window.koko.refreshAccountSettings().catch(() => null)`);
+        const albums = await evaluate(win, `window.koko.listCloudAlbums()`);
+        let album = albums.find(a => a.name === 'QA staging cloud');
+        if (!album) {
+          const made = await api('POST', 'account/cloud/events/create', { name: 'QA staging cloud', date: null });
+          step('album-create', { status: made.status, keys: Object.keys(made.body) });
+          album = (await evaluate(win, `window.koko.listCloudAlbums()`)).find(a => a.name === 'QA staging cloud');
+        }
+        if (!album) throw new Error('No cloud album to use; albums: ' + JSON.stringify(albums.map(a => a.name)));
+        const used = await evaluate(win, `window.koko.useCloudAlbum(${JSON.stringify(album.clientEventId)})`);
+        step('album', { name: album.name, photosBefore: album.photoCount, active: Boolean(used) });
+        stage = 'shoot a round';
+        await win.loadFile(html, { query: { camera: 'simulated' } });
+        await wait(800);
+        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ถ่ายภาพ'); if (b) b.click(); })()`);
+        await waitFor(win, `Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'เริ่มภาพตัวอย่าง')`, 'preview button', 20000);
+        await clickButton(win, 'button', 'เริ่มภาพตัวอย่าง');
+        await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture ready', 20000);
+        await clickButton(win, '.countdown-options button', 'ไม่นับ');
+        await evaluate(win, `Array.from(document.querySelectorAll('[aria-label="จำนวนภาพต่อชุด"] button')).find(b => b.textContent.trim().startsWith('2')).click()`);
+        await evaluate(win, `document.querySelector('.capture-disc').click()`);
+        await waitFor(win, `Array.from(document.querySelectorAll('button')).some(b => /จบรอบ|Finish round/.test(b.textContent))`, 'review', 40000);
+        const session = (await evaluate(win, `window.koko.listCaptureSessions(5, 0)`))[0];
+        await evaluate(win, `window.koko.saveGuestAnswers(${JSON.stringify(session.id)}, { accepted: true, agreement: 'QA ยินยอม PDPA', fields: [{ label: 'ชื่อเล่น', value: 'ทดสอบคลาวด์' }], at: new Date().toISOString() })`);
+        await evaluate(win, `Array.from(document.querySelectorAll('button')).find(b => /จบรอบ|Finish round/.test(b.textContent)).click()`);
+        await evaluate(win, `window.koko.reportPrints ? window.koko.reportPrints(${JSON.stringify(session.id)}, 2) : null`).catch(() => null);
+        stage = 'upload and link';
+        let status = null;
+        for (let i = 0; i < 60; i++) { status = await evaluate(win, `window.koko.getPhotoCloudShareStatus(${JSON.stringify(session.id)})`); if (status.shareUrl && status.shortCode) break; await wait(2000); }
+        await shot(win, 'round-done');
+        step('link', { shareUrl: status?.shareUrl ? status.shareUrl.replace(/[A-Za-z0-9_-]{43}/, '<token>') : null, shortCode: status?.shortCode, revoked: status?.revoked });
+        if (!status?.shareUrl) throw new Error('No guest link for the round');
+        const token = /[A-Za-z0-9_-]{43}/.exec(status.shareUrl)?.[0];
+        let view = null;
+        for (let i = 0; i < 30; i++) {
+          const r = await fetch(`${account.origin}/api/studio/share/view`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: account.origin }, body: JSON.stringify({ token, preview: true }) });
+          view = { status: r.status, body: await r.json().catch(() => ({})) };
+          if (view.status === 200 && (view.body.photos?.length ?? 0) >= 2) break; await wait(2000);
+        }
+        step('guest-page', { status: view.status, photos: view.body.photos?.length, code: view.body.code });
+        if (view.status !== 200 || (view.body.photos?.length ?? 0) < 2) throw new Error('Guest link does not show the 2 photos');
+        const firstPhoto = view.body.photos[0];
+        const img = await fetch(firstPhoto.url || firstPhoto.previewUrl || firstPhoto.thumbUrl || '');
+        step('photo-file', { status: img.status, type: img.headers.get('content-type'), bytes: (await img.arrayBuffer()).byteLength });
+        const pageRes = await fetch(status.shareUrl);
+        step('qr-page', { status: pageRes.status });
+        stage = 'event report';
+        let report = null;
+        for (let i = 0; i < 45; i++) {
+          const overview = await api('GET', 'account/cloud/events'); const serverEvent = (overview.body.events || []).find(e => e.name === 'QA staging cloud');
+          const r = await api('GET', `account/cloud/leads?eventId=${serverEvent?.id || serverEvent?.eventId || ''}`);
+          report = r; if (r.status === 200 && r.body.boothAnswers?.some(a => a.fields?.[0]?.value === 'ทดสอบคลาวด์')) break; await wait(2000);
+        }
+        step('answers-on-web', { status: report?.status, count: report?.body?.boothAnswers?.length, found: Boolean(report?.body?.boothAnswers?.some(a => a.fields?.[0]?.value === 'ทดสอบคลาวด์')), code: report?.body?.code });
       } else if (phase === 'guest-form') {
         // Form before the round on the on-site shoot page, answers kept with the round, signature-free CSV export saved to disk.
         stage = 'setup';
@@ -1123,5 +1210,8 @@ function finish(code) {
   console.log(JSON.stringify(report, null, 2));
   app.exit(code);
 }
-setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud", "remote-shutter", "guest-form"].includes(phase) ? 900000 : 90000).unref();
+setTimeout(() => { report.failure = `Timed out at ${stage}`; finish(1); }, ["rounds", "guest-multi", "video", "guest-video", "after-kill", "disk-full", "guest-disk-full", "sizes", "slideshow", "csp", "design", "fonts", "summary", "cloud", "remote-shutter", "guest-form", "staging-cloud"].includes(phase) ? 900000 : 90000).unref();
 require(path.join(archive, '.vite', 'build', 'main.cjs'));
+// Staging builds move userData to the real 'KOKO Studio Staging' folder when they load; put it back to the test profile,
+// so a test never reads or writes the profile of the person using this PC.
+app.setPath('userData', path.join(output, 'profile'));
