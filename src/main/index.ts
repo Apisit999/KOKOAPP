@@ -399,11 +399,16 @@ async function uploadCaptureSessionToStudioCloud(sessionId: string, manual = fal
   const photos: { id: string; bytes: Uint8Array; kind?: 'gif' }[] = photoIds.filter(id => !studioCloud().isUploaded(id)).map(id => ({ id, bytes: getPhotoStore(root).readPhoto(id).bytes }));
   // Animated GIF / Boomerang clips go to the same album as the photos (WebM clips are not stored in the account yet).
   for (const id of galleryGifIds(session)) if (!studioCloud().isUploaded(id)) photos.push({ id, bytes: getVideoStore(root).read(id).bytes, kind: 'gif' });
-  if (!photos.length) { await studioCloud().ensureShare(session.id).catch(error => log('studio-cloud-share-failed', error, { sessionId })); return; }
+  // With every photo already up this still runs: it tells the server about a link made on this PC after the upload.
   const result = await studioCloud().uploadSession({ sessionId: session.id, eventId: session.eventId, eventName: event?.name || `Photo session ${new Date(session.createdAt).toLocaleString('en-GB')}`, date: event?.date ?? null, photos });
   if (result.uploaded) { lastCloudUploadAt = new Date().toISOString(); lastCloudError = null; log('studio-cloud-uploaded', undefined, { sessionId, uploaded: result.uploaded }); }
   // The guest QR link is created right after the photos are safe in the account; a failure here never undoes the upload.
   await studioCloud().ensureShare(session.id).catch(error => log('studio-cloud-share-failed', error, { sessionId }));
+  // The guest form is answered before the first photo, when the round has no link yet: those answers go with the link now.
+  const answers = session.guestAnswers;
+  if (answers && studioCloud().adoptAnswers(session.id, { accepted: answers.accepted, agreement: answers.agreement ?? '', fields: answers.fields, signed: Boolean(answers.signature), at: answers.at })) {
+    void studioCloud().flushAnswers().catch(() => undefined);
+  }
 }
 /** Plan or account problems that mean "this booth has no account cloud": the older folder-based album can still be tried. */
 const NO_ACCOUNT_CLOUD = ['cloud_unavailable', 'cloud_not_configured', 'license_inactive', 'account_link_required'];

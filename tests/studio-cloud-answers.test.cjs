@@ -37,6 +37,20 @@ test('answers wait for an unregistered round; rounds without a cloud link keep t
   assert.deepEqual(calls, []);
 });
 
+test('answers given before the round had a link are taken up once the link exists, and never queued again after sending', async () => {
+  const calls = [];
+  const { client } = booth({ call: async (route, payload) => { calls.push(payload.sessionId); return {}; } }, {});
+  assert.equal(client.adoptAnswers(ROUND, ANSWERS), false, 'no link yet');
+  const { client: linked } = booth({ call: async (route, payload) => { calls.push(payload.sessionId); return {}; } }, { [ROUND]: share({}) });
+  assert.equal(linked.adoptAnswers(ROUND, ANSWERS), true);
+  assert.equal(await linked.flushAnswers(), 1);
+  assert.equal(linked.adoptAnswers(ROUND, ANSWERS), false, 'already delivered');
+  assert.equal(linked.getShare(ROUND).answersSent, true);
+  assert.deepEqual(calls, [ROUND]);
+  assert.equal(linked.setAnswers(ROUND, { ...ANSWERS, accepted: false }), true, 'a correction on the booth is still sent');
+  assert.equal(await linked.flushAnswers(), 1);
+});
+
 test('the agreement text the guest saw is kept with the answers', () => {
   const clean = validateGuestAnswers({ accepted: true, agreement: ' ยินยอม\nPDPA ', fields: [{ label: 'ชื่อ', value: 'x' }], at: '2026-11-28T03:00:00Z' });
   assert.equal(clean.agreement, 'ยินยอม PDPA');

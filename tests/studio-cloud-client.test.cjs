@@ -245,6 +245,19 @@ test('pendingSessionIds: a link made on this PC while offline keeps its session 
   assert.deepEqual(client.pendingSessionIds([{ id: SESSION, photoIds: [P1] }]), []);
 });
 
+test('a link made after every photo is up is registered by a pass with no photos left to send', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'koko-cloud-'));
+  writeFileSync(path.join(dir, 'studio-cloud-index.json'), JSON.stringify({ schemaVersion: 1, events: { ['session-' + SESSION]: EVENT }, uploaded: [P1.replace(/-/g, '')], shares: {}, cloudReady: true }));
+  const calls = [];
+  const client = new StudioCloudClient(dir, { call: async (route, payload) => { calls.push({ route, payload }); if (route.endsWith('/sessions')) return { shortCode: 'ABCD2345', expiresAt: '2030-01-01T00:00:00Z', eventUrl: `https://kokomemory.com/e/${EVENT}` }; return {}; } }, async () => undefined, Date.now, 'https://kokomemory.com');
+  await client.ensureShare(SESSION);
+  // The booth app leaves out photos that are already up, so this pass carries none.
+  assert.deepEqual(await client.uploadSession({ sessionId: SESSION, eventId: null, eventName: 'Wedding A', photos: [] }), { uploaded: 0, skipped: 0 });
+  assert.deepEqual(calls.map(c => c.route), ['/v1/desktop/cloud/sessions']);
+  assert.equal(calls[0].payload.eventId, EVENT);
+  assert.deepEqual([client.getShare(SESSION).registered, client.getShare(SESSION).shortCode], [true, 'ABCD2345']);
+});
+
 test('pendingSummary: counts waiting rounds, photos and unregistered links, and says whether the booth ever used the cloud', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'koko-cloud-'));
   const client = new StudioCloudClient(dir, { call: async () => ({}) }, async () => undefined);

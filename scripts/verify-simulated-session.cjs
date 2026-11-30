@@ -217,7 +217,10 @@ app.on('browser-window-created', (_event, win) => {
         // the account, the guest link (QR) opens them, and the form answers and print count arrive in the event report.
         // Needs KOKO_QA_MACHINE_GUID and KOKO_QA_ACCOUNT (JSON file: email, password, apiKey, origin).
         const account = JSON.parse(fs.readFileSync(process.env.KOKO_QA_ACCOUNT, 'utf8'));
-        const idToken = async () => (await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${account.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: account.email, password: account.password, returnSecureToken: true }) })).json()).idToken;
+        // Signed in once per run: signing in on every call gets refused by Firebase after a few dozen tries.
+        let tokenPromise = null;
+        const idToken = () => (tokenPromise ??= signIn());
+        const signIn = async () => (await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${account.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: account.email, password: account.password, returnSecureToken: true }) })).json()).idToken;
         const api = async (method, route, body) => { const r = await fetch(`${account.origin}/api/studio/${route}`, { method, headers: { Authorization: 'Bearer ' + await idToken(), Origin: account.origin, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
         stage = 'setup';
         await evaluate(win, `window.koko.saveSettings({ language: 'th', highContrast: false, fullscreen: false })`);
@@ -288,6 +291,7 @@ app.on('browser-window-created', (_event, win) => {
           report = r; if (r.status === 200 && r.body.boothAnswers?.some(a => a.fields?.[0]?.value === 'ทดสอบคลาวด์')) break; await wait(2000);
         }
         step('answers-on-web', { status: report?.status, count: report?.body?.boothAnswers?.length, found: Boolean(report?.body?.boothAnswers?.some(a => a.fields?.[0]?.value === 'ทดสอบคลาวด์')), code: report?.body?.code });
+        if (!report?.body?.boothAnswers?.some(a => a.fields?.[0]?.value === 'ทดสอบคลาวด์')) throw new Error('The guest form answers did not reach the account');
       } else if (phase === 'guest-form') {
         // Form before the round on the on-site shoot page, answers kept with the round, signature-free CSV export saved to disk.
         stage = 'setup';

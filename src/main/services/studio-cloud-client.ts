@@ -17,7 +17,7 @@ export type StudioShare = { url: string; expiresAt: string; revoked: boolean; to
   /** Prints made for this round on this booth, and how many of them the account already knows about. */
   prints?: number; printsSent?: number;
   /** The guest's form answers waiting to reach the account (removed once sent). No signature picture, only whether one was given. */
-  answers?: StudioBoothAnswers };
+  answers?: StudioBoothAnswers; answersSent?: boolean };
 export type StudioBoothAnswers = { accepted: boolean; agreement: string; fields: { label: string; value: string }[]; signed: boolean; at: string };
 /** cloudReady: this booth has reached the customer's cloud at least once, so links made offline will work. */
 type Index = { schemaVersion: 1; events: Record<string, string>; uploaded: string[]; shares: Record<string, StudioShare>; cloudReady?: boolean };
@@ -254,6 +254,13 @@ export class StudioCloudClient {
     return true;
   }
 
+  /** Answers given before the round had a link (the booth asks before the first photo): queued once the link exists, never twice. */
+  adoptAnswers(sessionId: string, answers: StudioBoothAnswers) {
+    const share = this.read().shares[sessionId];
+    if (!share || share.revoked || share.answers || share.answersSent) return false;
+    return this.setAnswers(sessionId, answers);
+  }
+
   /** Sends waiting answers of registered rounds; each is removed from the queue once the account has it. */
   async flushAnswers() {
     const pending = Object.entries(this.read().shares).filter(([, share]) => share.registered && !share.revoked && share.answers);
@@ -264,7 +271,7 @@ export class StudioCloudClient {
         const current = this.read(); const latest = current.shares[sessionId];
         // Only clear what was sent: answers replaced meanwhile wait for the next pass.
         if (latest?.answers && JSON.stringify(latest.answers) === JSON.stringify(share.answers)) {
-          const rest: StudioShare = { ...latest }; delete rest.answers;
+          const rest: StudioShare = { ...latest, answersSent: true }; delete rest.answers;
           this.write({ ...current, shares: { ...current.shares, [sessionId]: rest } });
         }
         sent++;
