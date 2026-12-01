@@ -34,6 +34,8 @@ export function RemoteShutterSettingsSection({ th, onMessage }: { th: boolean; o
       onMessage(result.ok ? (th ? 'สั่งกล้องถ่ายแล้ว ตรวจว่ารูปเข้ามาในโฟลเดอร์ของ digiCamControl' : 'The camera was told to shoot. Check that the photo reached the digiCamControl folder.') : shutterErrorText(result.code, th));
     } finally { setTesting(false); }
   }
+  // digiCamControl is Windows-only and must run on this computer.
+  if (window.koko.isMacOS) return <section className="storage-settings"><div><strong>{th ? 'กดชัตเตอร์กล้องจริงอัตโนมัติ (digiCamControl)' : 'Automatic camera shutter (digiCamControl)'}</strong><p>{th ? 'บน Mac ใช้ไม่ได้ เพราะ digiCamControl มีแค่บน Windows ให้กดชัตเตอร์ที่ตัวกล้องหรือใช้รีโมตของกล้องแทน' : 'Not available on a Mac: digiCamControl runs on Windows only. Press the camera’s shutter or use its remote instead.'}</p></div></section>;
   return <section className="storage-settings"><div><strong>{th ? 'กดชัตเตอร์กล้องจริงอัตโนมัติ (digiCamControl)' : 'Automatic camera shutter (digiCamControl)'}</strong>
     <p>{th
       ? 'สำหรับโหมดกล้องภายนอก: โปรแกรมนับถอยหลังบนจอแล้วกดชัตเตอร์กล้องให้เอง รองรับ Canon, Nikon, Sony ผ่าน digiCamControl (ฟรี) ในเครื่องนี้'

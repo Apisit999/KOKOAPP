@@ -4,11 +4,20 @@
 - โค้ดรองรับ macOS: การพิมพ์ใบเสร็จผ่านระบบพิมพ์ของ Mac (CUPS: `lp`, `lpstat`), พอร์ตซีเรียล `/dev/cu.*`, รหัสเครื่องจาก IOPlatformUUID, ข้อความขอสิทธิ์กล้องและไมค์
 - GitHub Actions (`.github/workflows/ci.yml` งาน `mac`) build แอป Mac แบบ **ยังไม่ลงชื่อ** ให้ทุกครั้งที่ push ไฟล์ zip อยู่ในหน้า Actions ของรอบนั้น (เก็บ 7 วัน) รองรับทั้ง Apple silicon และ Intel (universal)
 - แอปที่ยังไม่ลงชื่อ เปิดบนเครื่องทดสอบได้โดยคลิกขวา > Open (macOS จะเตือน) ใช้ทดสอบเท่านั้น ห้ามส่งลูกค้า
+- แจ้งอัปเดต: แอป Mac ถามเว็บด้วย `platform=mac` จึงได้เฉพาะรุ่น Mac (Windows ไม่ส่งค่านี้ ได้รุ่น Windows เหมือนเดิม)
+- เผยแพร่รุ่น Mac: หน้าแอดมิน Releases เลือก **Mac (.zip)** แล้วทำ 4 ขั้นเหมือน Windows อัปโหลดไฟล์ zip จาก `out/make/zip/darwin/universal/` ปุ่ม "ดาวน์โหลดสำหรับ Mac" ในหน้าบัญชีลูกค้าจะขึ้นเองเมื่อมีรุ่น Mac ที่เผยแพร่แล้ว
+- สำรองข้อมูลบน Mac (ใช้ Terminal):
+  ```
+  bash scripts/backup-booth-data.sh /Volumes/KOKO-backup          # สำรองครั้งเดียว
+  bash scripts/install-backup-task.sh /Volumes/KOKO-backup 03:00  # สำรองทุกวันตี 3 (ยกเลิก: --remove)
+  bash scripts/restore-booth-data.sh /Volumes/KOKO-backup         # ดูก่อนว่าจะกู้อะไร แล้วเติม --apply เพื่อกู้จริง
+  ```
+  ทำงานแบบเดียวกับสคริปต์ Windows: ไม่ลบรูปในที่สำรอง ไม่สำรองไลเซนส์และ PIN ออกจากโหมดแขก
 
 ## ยังใช้บน Mac ไม่ได้
-- ดึงรูปจากกล้องผ่าน USB (ใช้ Windows Shell) → บน Mac ใช้โฟลเดอร์กล้อง/FTP/มือถือแทน
-- สคริปต์สำรองข้อมูล `scripts/*.ps1` (PowerShell)
-- ระบบอัปเดตอัตโนมัติแบบ Windows (Squirrel) → Mac ต้องดาวน์โหลดเวอร์ชันใหม่เองจนกว่าจะทำระบบอัปเดตของ Mac
+- ดึงรูปจากกล้องผ่าน USB (ใช้ Windows Shell) → ในหน้าตั้งค่าบน Mac จะบอกให้ใช้โปรแกรมของกล้องที่บันทึกลงโฟลเดอร์ + "โฟลเดอร์กล้อง" หรือ FTP/มือถือแทน
+- กดชัตเตอร์อัตโนมัติผ่าน digiCamControl (มีแค่บน Windows) → ซ่อนบน Mac
+- ระบบอัปเดตอัตโนมัติแบบ Windows (Squirrel) → บน Mac โปรแกรมแจ้งว่ามีรุ่นใหม่ แล้วลูกค้าดาวน์โหลด zip มาลากทับในโฟลเดอร์ Applications เอง
 
 ## ขายจริงต้องลงชื่อและส่ง Apple ตรวจ (notarize)
 1. สมัคร Apple Developer Program (99 USD/ปี) ในนามบริษัทหรือบุคคล

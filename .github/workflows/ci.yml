@@ -40,6 +40,8 @@ jobs:
       - name: Tests that do not need Windows
         # macOS temp (/var/folders) is a symlink to /private/var; the storage safety checks refuse symlinked roots
         run: TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)" node --test tests/*.test.cjs
+      - name: Mac backup and restore scripts
+        run: bash tests/mac-backup-smoke.sh
       - name: Package for Mac (Apple silicon and Intel)
         run: npx electron-forge make --platform darwin --arch universal
       - uses: actions/upload-artifact@v4

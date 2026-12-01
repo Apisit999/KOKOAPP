@@ -6,9 +6,9 @@ const device = '11111111-1111-4111-8111-111111111111';
 const base = 'https://studio.example.invalid';
 const sha = 'a'.repeat(64);
 const available = (extra = {}) => ({ updateAvailable: true, currentVersion: '0.1.28', mandatory: false, latest: { version: '0.1.30', notes: ['fix'], publishedAt: '2026-10-30T00:00:00Z', fileSize: 1000, sha256: sha, downloadUrl: `${base}/api/studio/download?version=0.1.30`, ...extra } });
-function make(handler, apiBaseUrl = base) {
+function make(handler, apiBaseUrl = base, platform = 'win32') {
   const calls = [];
-  const checker = new UpdateChecker({ apiBaseUrl, currentVersion: '0.1.28', getDeviceId: () => device, now: () => Date.parse('2026-10-30T12:00:00Z'),
+  const checker = new UpdateChecker({ apiBaseUrl, currentVersion: '0.1.28', getDeviceId: () => device, platform, now: () => Date.parse('2026-10-30T12:00:00Z'),
     fetcher: async (url, init) => { calls.push({ url, init }); return handler(url); } });
   return { checker, calls };
 }
@@ -54,4 +54,13 @@ test('notes and checksum are sanitized and an unconfigured or insecure base disa
   }
   const local = make(() => json(available({ downloadUrl: 'http://127.0.0.1:3040/api/studio/download' })), 'http://127.0.0.1:3040');
   assert.equal((await local.checker.check()).state, 'available');
+});
+test('a Mac asks for Mac builds; Windows sends no platform (as before)', async () => {
+  const mac = make(() => json(available({ downloadUrl: `${base}/api/studio/download?version=0.1.30&platform=mac` })), base, 'darwin');
+  assert.equal((await mac.checker.check()).state, 'available');
+  assert.equal(mac.calls[0].url, `${base}/v1/desktop/updates?version=0.1.28&channel=stable&deviceId=${device}&platform=mac`);
+  assert.equal(mac.checker.getDownloadUrl(), `${base}/api/studio/download?version=0.1.30&platform=mac`);
+  const win = make(() => json(available()));
+  await win.checker.check();
+  assert.equal(win.calls[0].url.includes('platform'), false);
 });

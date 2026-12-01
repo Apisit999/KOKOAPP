@@ -9,6 +9,8 @@ type Options = {
   fetcher?: Fetcher;
   now?: () => number;
   timeoutMs?: number;
+  /** Defaults to process.platform; tests pass it. */
+  platform?: NodeJS.Platform;
 };
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -50,6 +52,8 @@ export class UpdateChecker {
     const base = this.origin();
     if (!base || !SEMVER.test(this.options.currentVersion)) return this.last = this.unknown();
     const query = new URLSearchParams({ version: this.options.currentVersion, channel: this.options.channel ?? 'stable', deviceId: this.options.getDeviceId() });
+    // A Mac asks for Mac builds; Windows sends nothing, as builds before the Mac version did.
+    if ((this.options.platform ?? process.platform) === 'darwin') query.set('platform', 'mac');
     try {
       const response = await this.fetcher(`${base.origin}/v1/desktop/updates?${query}`, { method: 'GET', headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000) });
       if (!response.ok) throw new Error(`update_${response.status}`);
