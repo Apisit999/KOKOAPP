@@ -48,6 +48,7 @@
     "test:auto-mode": "node --test tests/auto-mode.test.cjs",
     "test:print-limits": "node --test tests/print-limits.test.cjs",
     "test:lut-glam": "node --test tests/lut-glam.test.cjs",
+    "test:gphoto": "node --test tests/camera-gphoto.test.cjs",
     "test:edited": "node --test tests/capture-session-edited.test.cjs",
     "test:guest-form": "node --test tests/guest-form.test.cjs",
     "test:cloud-prints": "node --test tests/studio-cloud-prints.test.cjs",

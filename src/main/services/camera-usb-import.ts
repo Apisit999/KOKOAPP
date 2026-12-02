@@ -5,7 +5,7 @@ import path from 'node:path';
 export type CameraUsbStatus = {
   enabled: boolean;
   camera: string | null;
-  state: 'off' | 'searching' | 'ready' | 'busy' | 'error';
+  state: 'off' | 'searching' | 'ready' | 'busy' | 'error' | 'missing';
   importedCount: number;
   lastError: string | null;
 };

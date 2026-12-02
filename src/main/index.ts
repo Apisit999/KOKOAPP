@@ -29,6 +29,7 @@ import { deleteCaptureRound } from './services/capture-round-delete';
 import { recoverStudioCloudSessions } from './services/studio-cloud-recovery';
 import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
+import { GphotoCamera, CaptureError } from './services/camera-gphoto';
 import { PhoneCameraServer, lanAddress } from './services/phone-camera-server';
 import { FtpReceiver, newFtpPassword } from './services/ftp-receiver';
 import { isGif } from '../shared/gif-encoder';
@@ -119,7 +120,7 @@ let cameraFolderWatcher: PhotoFolderWatcher | null = null;
 const cameraUsbConfigFile = () => path.join(dataDir(), 'camera-usb.json');
 const cameraUsbInbox = () => path.join(dataDir(), 'camera-usb-inbox');
 let cameraUsbWatcher: PhotoFolderWatcher | null = null;
-let cameraUsbImport: CameraUsbImport | null = null;
+let cameraUsbImport: CameraUsbImport | GphotoCamera | null = null;
 // Guest gallery: the booth PC serves each round's photos behind a secret link (optionally published through a tunnel on the owner's domain).
 type GalleryConfig = { enabled: boolean; port: number; publicBaseUrl: string | null; ttlDays: number };
 const GALLERY_DEFAULTS: GalleryConfig = { enabled: false, port: 47831, publicBaseUrl: null, ttlDays: 30 };
@@ -621,7 +622,11 @@ function startCameraUsb() {
   const watcher = new PhotoFolderWatcher(dataDir(), cameraJpegImporter(storageRoot), onCameraPhotoImported, 'camera-usb-imports.json');
   watcher.start(inbox);
   cameraUsbWatcher = watcher;
-  cameraUsbImport = new CameraUsbImport(status => { if (status.lastError) log('camera-usb-error', new Error(status.lastError)); });
+  const onUsbChange = (status: { lastError: string | null }) => { if (status.lastError) log('camera-usb-error', new Error(status.lastError)); };
+  // Windows reads the camera through the Shell; a Mac drives it with gphoto2, which can also press the shutter.
+  cameraUsbImport = process.platform === 'darwin'
+    ? new GphotoCamera({ onChange: onUsbChange, releaseCamera: () => { spawn('/usr/bin/killall', ['-9', 'PTPCamera', 'ptpcamerad'], { stdio: 'ignore' }).on('error', () => undefined); } })
+    : new CameraUsbImport(onUsbChange);
   cameraUsbImport.start(inbox);
   writeCameraUsbEnabled(true);
   return cameraUsbStatus();
@@ -1185,11 +1190,17 @@ app.on('ready', () => {
     return true;
   });
   ipcMain.handle('koko:external-round-stop', event => { trusted(event); externalRoundAuthorization = null; return true; });
-  // Real camera shutter through digiCamControl (this computer only). Returns an error code instead of throwing, so the page can show its own Thai text.
+  // Real camera shutter: digiCamControl on Windows (this computer only), gphoto2 USB camera on a Mac. Returns an error code instead of throwing, so the page can show its own Thai text.
   ipcMain.handle('koko:remote-shutter', async (event, baseUrl: unknown) => {
     trusted(event);
-    try { await triggerShutter(baseUrl); return { ok: true as const }; }
-    catch (error) { const code = error instanceof ShutterError ? error.code : 'not_running'; log('remote-shutter-failed', undefined, { code }); return { ok: false as const, code }; }
+    try {
+      if (process.platform === 'darwin') {
+        if (!(cameraUsbImport instanceof GphotoCamera)) return { ok: false as const, code: 'not_running' as const };
+        await cameraUsbImport.capture();
+      } else await triggerShutter(baseUrl);
+      return { ok: true as const };
+    }
+    catch (error) { const code = error instanceof ShutterError || error instanceof CaptureError ? error.code : 'not_running'; log('remote-shutter-failed', undefined, { code }); return { ok: false as const, code }; }
   });
   ipcMain.handle('koko:camera-usb-status', event => { trusted(event); return cameraUsbStatus(); });
   ipcMain.handle('koko:camera-usb-start', event => { trusted(event); return startCameraUsb(); });

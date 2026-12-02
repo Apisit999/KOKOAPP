@@ -42,6 +42,8 @@ jobs:
         run: TMPDIR="$(cd "$RUNNER_TEMP" && pwd -P)" node --test tests/*.test.cjs
       - name: Mac backup and restore scripts
         run: bash tests/mac-backup-smoke.sh
+      - name: USB camera tool (gphoto2) is found and its output parses
+        run: brew install gphoto2 && node tests/mac-gphoto2-smoke.cjs
       - name: Package for Mac (Apple silicon and Intel)
         run: npx electron-forge make --platform darwin --arch universal
       - uses: actions/upload-artifact@v4
