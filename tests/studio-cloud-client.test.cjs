@@ -294,3 +294,38 @@ test('a session with only a GIF still counts as waiting for the cloud until the 
   await f.client.uploadSession(session([{ id: P2, bytes: gif, kind: 'gif' }]));
   assert.deepEqual(f.client.pendingSessionIds(waiting), []);
 });
+
+test('guest email: queued offline, sent once the round is registered and ready, then forgotten', async () => {
+  let mailFails = null;
+  const f = makeOnline({ '/v1/desktop/cloud/sessions/email': () => { if (mailFails) return Promise.reject(new StudioCloudError(mailFails, false)); return Promise.resolve({ sent: true }); } });
+  await f.client.uploadSession(session([{ id: P1, bytes: bytes('one') }]));
+  assert.equal(f.client.queueEmail(S2, 'a@b.co', 'th'), 'no_link', 'no link for the round yet');
+  f.offline.on = true;
+  await f.client.ensureShare(S2);
+  assert.equal(f.client.queueEmail(S2, 'not an address', 'th'), 'invalid');
+  assert.equal(f.client.queueEmail(S2, ' Guest@Example.com ', 'th'), 'queued');
+  assert.equal(f.client.queueEmail(S2, 'guest@example.com', 'en'), 'duplicate');
+  assert.equal(f.client.queueEmail(S2, 'second@example.com', 'en'), 'queued');
+  assert.equal(f.client.pendingEmailCount(), 2);
+  assert.equal(await f.client.flushEmails(() => true), 0, 'not registered yet: nothing sent');
+  f.offline.on = false;
+  await f.client.uploadSession({ sessionId: S2, eventId: null, eventName: 'Wedding A', photos: [{ id: P2, bytes: bytes('two') }] });
+  assert.equal(await f.client.flushEmails(() => false), 0, 'photos not up yet: nothing sent');
+  mailFails = 'email_failed';
+  assert.equal(await f.client.flushEmails(() => true), 0);
+  assert.equal(f.client.pendingEmailCount(), 2, 'a mail hiccup keeps the addresses');
+  mailFails = null;
+  assert.equal(await f.client.flushEmails(() => true), 2);
+  const mails = f.calls.filter(c => c.route.endsWith('/sessions/email')).map(c => c.payload);
+  assert.deepEqual(mails.slice(-2).map(p => [p.sessionId, p.email, p.lang, p.token]), [[S2, 'guest@example.com', 'th', f.client.getShare(S2).token], [S2, 'second@example.com', 'en', f.client.getShare(S2).token]]);
+  assert.equal(f.client.pendingEmailCount(), 0);
+  assert.ok(!JSON.stringify(f.client.getShare(S2)).includes('@'), 'addresses are not kept after sending');
+  assert.equal(f.client.getShare(S2).emailsSent, 2);
+  // A refusal that retrying cannot fix drops the address instead of looping.
+  f.client.queueEmail(S2, 'third@example.com', 'th');
+  mailFails = 'email_limit';
+  await f.client.flushEmails(() => true);
+  assert.equal(f.client.pendingEmailCount(), 0);
+  for (const extra of ['x1@example.com', 'x2@example.com']) f.client.queueEmail(S2, extra, 'th');
+  assert.equal(f.client.queueEmail(S2, 'x3@example.com', 'th'), 'full', 'at most 5 per round');
+});

@@ -5,7 +5,7 @@ import { normalizeAutoMode, type AutoModeSettings } from './auto-mode.ts';
 export type AccountSettings = {
   revision: number;
   mode: 'auto' | 'advanced';
-  effective: { countdownSeconds: 3 | 5 | 10; extraShots: 0 | 1 | 2; guestPickFrame: boolean; autoMode: Omit<AutoModeSettings, 'printerName'>; receiptQr: boolean };
+  effective: { countdownSeconds: 3 | 5 | 10; extraShots: 0 | 1 | 2; guestPickFrame: boolean; autoMode: Omit<AutoModeSettings, 'printerName' | 'secondPrinterName'>; receiptQr: boolean };
 };
 export const COUNTDOWN_KEY = 'koko.account-countdown.v1';
 export const APPLIED_REVISION_KEY = 'koko.account-settings-applied.v1';
@@ -21,13 +21,13 @@ export function parseAccountSettings(value: unknown): AccountSettings | null {
   const countdownSeconds = pick(effective.countdownSeconds, [3, 5, 10] as const);
   const extraShots = pick(effective.extraShots, [0, 1, 2] as const);
   if (countdownSeconds === null || extraShots === null || typeof effective.guestPickFrame !== 'boolean' || typeof effective.receiptQr !== 'boolean' || !effective.autoMode || typeof effective.autoMode !== 'object') return null;
-  const { printerName: _ignored, ...autoMode } = normalizeAutoMode(effective.autoMode);
+  const { printerName: _ignored, secondPrinterName: _ignoredToo, ...autoMode } = normalizeAutoMode(effective.autoMode);
   return { revision: item.revision as number, mode: item.mode, effective: { countdownSeconds, extraShots, guestPickFrame: effective.guestPickFrame, autoMode, receiptQr: effective.receiptQr } };
 }
 
 /** Merge into the local auto-mode value without touching machine-specific parts (the printer name stays as set on this computer). */
 export function mergeAutoMode(local: AutoModeSettings, account: AccountSettings['effective']['autoMode']): AutoModeSettings {
-  return { ...account, printerName: local.printerName };
+  return { ...account, printerName: local.printerName, secondPrinterName: local.secondPrinterName };
 }
 
 /** The account's values are applied once per revision, so a local tweak stays until the owner changes the account again. */

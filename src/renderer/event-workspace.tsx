@@ -58,7 +58,7 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
     <nav className="segmented-control event-tabs" role="tablist" aria-label={th ? 'ตั้งค่าของงานนี้' : 'This event’s settings'}>
       {EVENT_TABS.map(item => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'selected' : ''} onClick={() => onTab(item.id)}>{th ? item.th : item.en}</button>)}
     </nav>
-    <p className="event-scope-note">{th ? 'เฟรมที่ใช้ นับถอยหลัง โหมดอัตโนมัติ ฟอร์ม จำกัดการพิมพ์ และจอวนเรียกแขก จำแยกตามงาน สลับงานแล้วเปลี่ยนตาม ส่วนอื่นใช้ร่วมกันทุกงาน' : 'The frame in use, countdown, auto mode, form, print limits and attract screen are kept per event and change when you switch; everything else is shared by all events.'}</p>
+    <p className="event-scope-note">{th ? 'เฟรมที่ใช้ นับถอยหลัง โหมดอัตโนมัติ ฟอร์ม จำกัดการพิมพ์ ส่งรูปทางอีเมล เสียงนำแขก วิดีโอเกสต์บุ๊ก และจอวนเรียกแขก จำแยกตามงาน สลับงานแล้วเปลี่ยนตาม ส่วนอื่นใช้ร่วมกันทุกงาน' : 'The frame in use, countdown, auto mode, form, print limits, email sharing, voice guide, video guestbook and attract screen are kept per event and change when you switch; everything else is shared by all events.'}</p>
     {/* key: blocks read their settings when they mount, so a new event gets fresh copies */}
     <div className="event-tab-body" key={`${active.id}:${tab}`}>{tab === 'info' ? <EventInfo th={th} event={active} onRefresh={onRefresh} onMessage={onMessage} /> : children}</div>
   </div>;

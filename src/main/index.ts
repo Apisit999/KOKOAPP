@@ -27,6 +27,9 @@ import { retryPendingPhotoCloudUploads, shouldAutomaticallyUploadSession } from 
 import { RetryBackoff } from './services/retry-backoff';
 import { deleteCaptureRound } from './services/capture-round-delete';
 import { recoverStudioCloudSessions } from './services/studio-cloud-recovery';
+import { VoiceClipStore } from './services/voice-clip-store';
+import { GuestbookStore } from './services/guestbook-store';
+import { BoothRemote, parseRendererStatus, roundsToday, type RendererRemoteStatus } from './services/booth-remote';
 import { PhotoFolderWatcher } from './services/photo-folder-watcher';
 import { CameraUsbImport } from './services/camera-usb-import';
 import { GphotoCamera, CaptureError } from './services/camera-gphoto';
@@ -410,6 +413,39 @@ async function uploadCaptureSessionToStudioCloud(sessionId: string, manual = fal
   if (answers && studioCloud().adoptAnswers(session.id, { accepted: answers.accepted, agreement: answers.agreement ?? '', fields: answers.fields, signed: Boolean(answers.signature), at: answers.at })) {
     void studioCloud().flushAnswers().catch(() => undefined);
   }
+  // A guest who typed their address before the upload finished gets the email now.
+  void flushGuestEmails();
+}
+/** Phone remote: the screen tells us what it shows; every 20 s that goes to the owner's account with the counts kept here. */
+let rendererRemoteStatus: RendererRemoteStatus = parseRendererStatus(null);
+const boothRemote = new BoothRemote({
+  call: status => licenses().studioCloudCall('/v1/desktop/cloud/booth/heartbeat', { boothName: os.hostname().slice(0, 60), status }),
+  onCommand: kind => { log('booth-remote-command', undefined, { kind }); mainWindow?.webContents.send('koko:remote-command', kind); }
+});
+async function sendBoothHeartbeat() {
+  if (!net.isOnline()) return;
+  try {
+    const sessions = captureSessions().list(500);
+    const waiting = configuredPhotoRoot() ? studioCloud().pendingSummary(captureSessions().listForCloudRecovery()) : null;
+    await boothRemote.beat({ ...rendererRemoteStatus, roundsToday: roundsToday(sessions, Date.now()), uploadsWaiting: waiting?.photos ?? 0, emailsWaiting: studioCloud().pendingEmailCount(), version: app.getVersion(), platform: process.platform === 'darwin' ? 'mac' : 'windows' });
+  } catch (error) { log('booth-remote-failed', error); }
+}
+/** Emails guests their round's link once the round's photos are all in the cloud. Never throws; what is left waits for the next pass. */
+let guestEmailsRunning = false;
+async function flushGuestEmails() {
+  if (guestEmailsRunning || !studioCloud().pendingEmailCount()) return;
+  guestEmailsRunning = true;
+  try {
+    const ready = (sessionId: string) => {
+      const item = captureSessions().get(sessionId);
+      if (!item) return false;
+      const photoIds = [...item.photoIds, ...(item.compositionPhotoId ? [item.compositionPhotoId] : [])];
+      return studioCloud().pendingSessionIds([{ id: item.id, photoIds, gifIds: galleryGifIds(item) }]).length === 0;
+    };
+    const sent = await studioCloud().flushEmails(ready);
+    if (sent) log('guest-email-sent', undefined, { sent });
+  } catch (error) { log('guest-email-failed', error); }
+  finally { guestEmailsRunning = false; }
 }
 /** Plan or account problems that mean "this booth has no account cloud": the older folder-based album can still be tried. */
 const NO_ACCOUNT_CLOUD = ['cloud_unavailable', 'cloud_not_configured', 'license_inactive', 'account_link_required'];
@@ -459,6 +495,8 @@ function getPhotoStore(root: string) {
   if (!store) { store = new PhotoStore(key); photoStores.set(key, store); }
   return store;
 }
+let voiceClipStore: VoiceClipStore | null = null;
+function voiceClips() { return voiceClipStore ??= new VoiceClipStore(path.join(dataDir(), 'voice-clips')); }
 let fontStoreInstance: FontStore | null = null;
 function fonts() { return fontStoreInstance ??= new FontStore(path.join(dataDir(), 'fonts')); }
 function getVideoStore(root: string) {
@@ -492,6 +530,7 @@ async function recoverStudioCloudPending() {
     // Print totals that could not be sent earlier (offline) go with the regular recovery pass.
     void studioCloud().flushPrints().catch(() => undefined);
     void studioCloud().flushAnswers().catch(() => undefined);
+    void flushGuestEmails();
     await recoverStudioCloudSessions({
       sessions: captureSessions().listForCloudRecovery().map(item => ({ ...item, gifIds: galleryGifIds(item) })),
       pendingIds: sessions => studioCloud().pendingSessionIds(sessions),
@@ -828,12 +867,13 @@ app.on('ready', () => {
   registerAiProtocol();
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const media = details as Electron.MediaAccessPermissionRequest;
-    const videoOnly = media.mediaTypes?.includes('video') && !media.mediaTypes.includes('audio');
-    callback(permission === 'media' && Boolean(videoOnly) && trustedMediaRequest(webContents, details.requestingUrl, details.isMainFrame));
+    // Camera, and the microphone for video guestbook messages and recorded voice-guide lines; only for the app's own pages.
+    const cameraOrMic = (media.mediaTypes?.length ?? 0) > 0 && media.mediaTypes!.every(type => type === 'video' || type === 'audio');
+    callback(permission === 'media' && cameraOrMic && trustedMediaRequest(webContents, details.requestingUrl, details.isMainFrame));
   });
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
-    const videoOnly = details.mediaType === 'video';
-    return permission === 'media' && videoOnly && trustedMediaRequest(webContents, details.requestingUrl ?? requestingOrigin, details.isMainFrame);
+    const cameraOrMic = details.mediaType === 'video' || details.mediaType === 'audio';
+    return permission === 'media' && cameraOrMic && trustedMediaRequest(webContents, details.requestingUrl ?? requestingOrigin, details.isMainFrame);
   });
   ipcMain.handle('koko:status', event => { trusted(event); return status(); });
   ipcMain.handle('koko:print-printers', async event => {
@@ -1723,6 +1763,45 @@ app.on('ready', () => {
     if (counted && net.isOnline()) void studioCloud().flushPrints().catch(() => undefined);
     return counted;
   });
+  /** Video guestbook: messages go into the photo folder under Guestbook/<event>/. */
+  const guestbook = () => { const root = configuredPhotoRoot(); if (!root) throw new Error('Photo storage folder is not configured'); return new GuestbookStore(validateStorageRoot(root)); };
+  const guestbookEvent = (eventId: unknown) => { if (eventId === null) return null; if (typeof eventId !== 'string') throw new Error('Invalid event'); const item = events().get(eventId); return item ? { id: item.id, name: item.name, date: item.date } : null; };
+  ipcMain.handle('koko:guestbook-save', (event, eventId: unknown, bytes: unknown) => {
+    trusted(event);
+    if (!(bytes instanceof Uint8Array)) throw new Error('Invalid video message');
+    const saved = guestbook().save(guestbookEvent(eventId), bytes);
+    log('guestbook-saved', undefined, { bytes: bytes.byteLength });
+    return saved;
+  });
+  ipcMain.handle('koko:guestbook-count', (event, eventId: unknown) => { trusted(event); return configuredPhotoRoot() ? guestbook().count(guestbookEvent(eventId)) : 0; });
+  ipcMain.handle('koko:guestbook-open', async (event, eventId: unknown) => {
+    trusted(event);
+    const folder = guestbook().folder(guestbookEvent(eventId));
+    mkdirSync(folder, { recursive: true });
+    if (await shell.openPath(folder)) throw new Error('Could not open the guestbook folder');
+    return true;
+  });
+  ipcMain.handle('koko:voice-clip-save', (event, bytes: unknown) => {
+    trusted(event);
+    if (!(bytes instanceof Uint8Array)) throw new Error('Invalid voice clip');
+    return voiceClips().save(bytes);
+  });
+  ipcMain.handle('koko:voice-clip-read', (event, id: unknown) => { trusted(event); if (typeof id !== 'string') throw new Error('Invalid voice clip'); return voiceClips().read(id); });
+  ipcMain.handle('koko:remote-status', (event, status: unknown) => {
+    trusted(event);
+    const next = parseRendererStatus(status);
+    const changed = next.guestMode !== rendererRemoteStatus.guestMode || next.paused !== rendererRemoteStatus.paused;
+    rendererRemoteStatus = next;
+    // Pause / resume show on the phone straight away instead of at the next 20 s report.
+    if (changed) void sendBoothHeartbeat();
+  });
+  ipcMain.handle('koko:guest-email', (event, sessionId: unknown, email: unknown, lang: unknown) => {
+    trusted(event);
+    if (typeof sessionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) throw new Error('Invalid capture session ID');
+    const result = studioCloud().queueEmail(sessionId, email, lang === 'en' ? 'en' : 'th');
+    if (result === 'queued') { log('guest-email-queued', undefined, { sessionId }); if (net.isOnline()) void flushGuestEmails(); }
+    return result;
+  });
   ipcMain.handle('koko:session-guest-answers', (event, sessionId: unknown, answers: unknown) => {
     trusted(event);
     if (typeof sessionId !== 'string') throw new Error('Invalid capture session ID');
@@ -1894,6 +1973,9 @@ app.on('ready', () => {
   setTimeout(recoverPendingPhotoCloudUploads, 2000);
   setTimeout(() => { try { memoryQueue(); void drainKokoMemoryQueue(); } catch (error) { log('kokomemory-queue-restore-failed', error); } }, 2500);
   setInterval(() => { void recoverStudioCloudPending(); }, 60_000);
+  // Every 20 s, or every 3 s while the owner watches from their phone (the server decides).
+  const boothRemoteLoop = () => { void sendBoothHeartbeat().finally(() => setTimeout(boothRemoteLoop, boothRemote.nextInMs)); };
+  setTimeout(boothRemoteLoop, 5000);
   setInterval(() => { void drainKokoMemoryQueue().catch(error => log('kokomemory-queue-drain-failed', error)); }, 15_000);
 });
 app.on('before-quit', () => { cameraFolderWatcher?.stop(); stopCameraUsb(); void phoneCamera.stop(); void ftpReceiver.stop(); void tabletFrameServer.stop(); void guestGallery.stop(); });

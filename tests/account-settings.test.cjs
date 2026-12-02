@@ -34,3 +34,12 @@ test('settings are applied once per revision', () => {
   assert.equal(shouldApply(4, incoming), false, 'same revision: local tweaks stay');
   assert.equal(shouldApply(9, incoming), false);
 });
+
+test('account settings never change the printers chosen on this computer', () => {
+  const { mergeAutoMode } = require('../src/shared/account-settings.ts');
+  const { normalizeAutoMode } = require('../src/shared/auto-mode.ts');
+  const local = normalizeAutoMode({ printerName: 'DNP-A', secondPrinterName: 'DNP-B' });
+  const { printerName, secondPrinterName, ...account } = normalizeAutoMode({ copies: 2 });
+  const merged = mergeAutoMode(local, account);
+  assert.deepEqual([merged.printerName, merged.secondPrinterName, merged.copies], ['DNP-A', 'DNP-B', 2]);
+});

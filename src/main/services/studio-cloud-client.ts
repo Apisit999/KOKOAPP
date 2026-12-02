@@ -17,7 +17,9 @@ export type StudioShare = { url: string; expiresAt: string; revoked: boolean; to
   /** Prints made for this round on this booth, and how many of them the account already knows about. */
   prints?: number; printsSent?: number;
   /** The guest's form answers waiting to reach the account (removed once sent). No signature picture, only whether one was given. */
-  answers?: StudioBoothAnswers; answersSent?: boolean };
+  answers?: StudioBoothAnswers; answersSent?: boolean;
+  /** Addresses guests typed at the booth, waiting to be emailed the link (each removed once sent or refused), and how many went out. */
+  emails?: { to: string; lang: 'th' | 'en' }[]; emailsSent?: number };
 export type StudioBoothAnswers = { accepted: boolean; agreement: string; fields: { label: string; value: string }[]; signed: boolean; at: string };
 /** cloudReady: this booth has reached the customer's cloud at least once, so links made offline will work. */
 type Index = { schemaVersion: 1; events: Record<string, string>; uploaded: string[]; shares: Record<string, StudioShare>; cloudReady?: boolean };
@@ -29,6 +31,15 @@ const UPLOAD_CONCURRENCY = 3;
 const HEX32 = /^[0-9a-f]{32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Server answers that retrying cannot fix; the caller should stop and show a message instead of looping. */
+/** Same rule as the server: one address, no spaces or angle brackets, a dotted domain. */
+const GUEST_EMAIL = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+export function normalizeGuestEmail(value: unknown): string | null {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return v.length <= 254 && GUEST_EMAIL.test(v) ? v : null;
+}
+/** Email answers that sending again cannot fix: the address is dropped from the queue. */
+const DROP_EMAIL_CODES = ['invalid_email', 'email_limit', 'link_expired', 'not_found', 'revoked', 'session_conflict'];
+const MAX_QUEUED_EMAILS = 5;
 export const PERMANENT_CLOUD_CODES = ['quota_exceeded', 'cloud_unavailable', 'account_link_required', 'revoked', 'expired', 'device_limit', 'event_archived', 'photo_conflict', 'session_conflict'];
 export class StudioCloudError extends Error {
   readonly code: string;
@@ -276,6 +287,52 @@ export class StudioCloudClient {
         }
         sent++;
       } catch { /* offline or the round is gone: the next pass tries again */ }
+    }
+    return sent;
+  }
+
+  /**
+   * Keeps a guest's address to email the round's link. Works offline: it is sent once the round is in the cloud.
+   * Returns 'no_link' when the round has no cloud link (booth-only gallery or no cloud plan), 'invalid' for a bad address.
+   */
+  queueEmail(sessionId: string, email: unknown, lang: 'th' | 'en'): 'queued' | 'duplicate' | 'full' | 'no_link' | 'invalid' {
+    const to = normalizeGuestEmail(email);
+    if (!to) return 'invalid';
+    const current = this.read();
+    const share = current.shares[sessionId];
+    if (!share || share.revoked) return 'no_link';
+    const emails = share.emails ?? [];
+    if (emails.some(item => item.to === to)) return 'duplicate';
+    if (emails.length + (share.emailsSent ?? 0) >= MAX_QUEUED_EMAILS) return 'full';
+    this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...share, emails: [...emails, { to, lang }] } } });
+    return 'queued';
+  }
+
+  /** How many addresses still wait to be emailed (for the status card). */
+  pendingEmailCount() { return Object.values(this.read().shares).reduce((sum, share) => sum + (share.revoked ? 0 : share.emails?.length ?? 0), 0); }
+
+  /**
+   * Emails waiting links. A round is sent only once the server knows its link and `ready` says its photos are up,
+   * so the guest never opens an empty page. Offline or a mail hiccup: the address stays for the next pass.
+   */
+  async flushEmails(ready: (sessionId: string) => boolean) {
+    const pending = Object.entries(this.read().shares).filter(([id, share]) => share.emails?.length && !share.revoked && (!share.token || share.registered) && ready(id));
+    let sent = 0;
+    for (const [sessionId, share] of pending) {
+      for (const item of share.emails ?? []) {
+        let drop = false;
+        try {
+          await this.send('/v1/desktop/cloud/sessions/email', { sessionId, email: item.to, lang: item.lang, ...(share.token ? { token: share.token } : {}) });
+          sent++; drop = true;
+        } catch (error) {
+          if (error instanceof StudioCloudError && DROP_EMAIL_CODES.includes(error.code)) drop = true;
+          else return sent; // offline or the mail service is down: try the rest later
+        }
+        if (drop) {
+          const current = this.read(); const latest = current.shares[sessionId];
+          if (latest) this.write({ ...current, shares: { ...current.shares, [sessionId]: { ...latest, emails: (latest.emails ?? []).filter(e => e.to !== item.to), emailsSent: (latest.emailsSent ?? 0) + 1 } } });
+        }
+      }
     }
     return sent;
   }

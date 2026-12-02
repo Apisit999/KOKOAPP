@@ -83,6 +83,19 @@ export type Bridge = {
   saveGuestAnswers(sessionId: string, answers: import('./guest-form').GuestAnswers): Promise<boolean>;
   /** Adds prints of a round to its total for the account's event report (best effort, retried when offline). */
   reportPrints(sessionId: string, copies: number): Promise<boolean>;
+  /** A guest typed their address at the booth: the round's link is emailed once its photos are in the cloud (queued while offline). */
+  /** What the screen shows, for the owner's phone (account page "My booths"). */
+  reportRemoteStatus(status: { guestMode: boolean; paused: boolean; eventName: string; cameraReady: boolean; printsEvent: number; printsLeft: number | null }): Promise<void>;
+  /** Video guestbook messages, saved under <photo folder>/Guestbook/<event>/. */
+  saveGuestbookMessage(eventId: string | null, bytes: Uint8Array): Promise<{ fileName: string }>;
+  countGuestbookMessages(eventId: string | null): Promise<number>;
+  openGuestbookFolder(eventId: string | null): Promise<boolean>;
+  /** Voice-guide lines the owner recorded or imported (stored on this computer; the id goes into the event's voice settings). */
+  saveVoiceClip(bytes: Uint8Array): Promise<{ id: string; mime: string }>;
+  readVoiceClip(id: string): Promise<{ bytes: Uint8Array; mime: string }>;
+  /** Pause / resume sent from the owner's phone. */
+  onRemoteCommand(listener: (kind: 'pause' | 'resume') => void): () => void;
+  queueGuestEmail(sessionId: string, email: string, lang: 'th' | 'en'): Promise<'queued' | 'duplicate' | 'full' | 'no_link' | 'invalid'>;
   /** The owner's .cube looks (kept in the app data folder). */
   listLuts(): Promise<import('./lut-file').StoredLut[]>;
   saveLut(lut: import('./lut-file').StoredLut): Promise<void>;

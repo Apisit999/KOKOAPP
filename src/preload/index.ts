@@ -39,6 +39,18 @@ const bridge: Bridge = {
   saveEditedPhoto: (sourcePhotoId, jpegBytes) => ipcRenderer.invoke('koko:save-edited-photo', sourcePhotoId, jpegBytes),
   saveGuestAnswers: (sessionId, answers) => ipcRenderer.invoke('koko:session-guest-answers', sessionId, answers),
   reportPrints: (sessionId, copies) => ipcRenderer.invoke('koko:round-prints', sessionId, copies),
+  queueGuestEmail: (sessionId, email, lang) => ipcRenderer.invoke('koko:guest-email', sessionId, email, lang),
+  reportRemoteStatus: status => ipcRenderer.invoke('koko:remote-status', status),
+  saveVoiceClip: bytes => ipcRenderer.invoke('koko:voice-clip-save', bytes),
+  saveGuestbookMessage: (eventId, bytes) => ipcRenderer.invoke('koko:guestbook-save', eventId, bytes),
+  countGuestbookMessages: eventId => ipcRenderer.invoke('koko:guestbook-count', eventId),
+  openGuestbookFolder: eventId => ipcRenderer.invoke('koko:guestbook-open', eventId),
+  readVoiceClip: id => ipcRenderer.invoke('koko:voice-clip-read', id),
+  onRemoteCommand: listener => {
+    const handler = (_event: Electron.IpcRendererEvent, kind: 'pause' | 'resume') => listener(kind);
+    ipcRenderer.on('koko:remote-command', handler);
+    return () => ipcRenderer.removeListener('koko:remote-command', handler);
+  },
   listLuts: () => ipcRenderer.invoke('koko:luts-list'),
   saveLut: lut => ipcRenderer.invoke('koko:lut-save', lut),
   removeLut: id => ipcRenderer.invoke('koko:lut-remove', id),

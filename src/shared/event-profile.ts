@@ -12,7 +12,11 @@ export const EVENT_SCOPED_KEYS = [
   'koko.print-limits.v1',
   'koko.attract.v1',
   'koko.auto-mode.v1',
-  'koko.account-countdown.v1'
+  'koko.account-countdown.v1',
+  'koko.guest-email.v1',
+  'koko.voice.v1',
+  'koko.guestbook.v1',
+  'koko.guest-decorate.v1'
 ] as const;
 export const PROFILES_KEY = 'koko.event-profiles.v1';
 /** Which event the values in the live keys belong to ('' = no event). */

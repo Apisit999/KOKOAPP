@@ -8,6 +8,8 @@ export type AutoModeSettings = {
   printPhoto: boolean;
   /** Windows printer name; '' = Windows default printer. '__koko_simulated_printer__' only records the job. */
   printerName: string;
+  /** A second photo printer: rounds alternate between the two, and a failed job goes to the other one. '' = only one printer. */
+  secondPrinterName: string;
   paper: AutoPaper;
   landscape: boolean;
   copies: number;
@@ -18,7 +20,7 @@ export type AutoModeSettings = {
 };
 
 export const AUTO_MODE_KEY = 'koko.auto-mode.v1';
-export const DEFAULT_AUTO_MODE: AutoModeSettings = { enabled: false, printPhoto: true, printerName: '', paper: '4x6', landscape: false, copies: 1, stripTwoUp: true, finishSeconds: 30 };
+export const DEFAULT_AUTO_MODE: AutoModeSettings = { enabled: false, printPhoto: true, printerName: '', secondPrinterName: '', paper: '4x6', landscape: false, copies: 1, stripTwoUp: true, finishSeconds: 30 };
 const PAPERS: AutoPaper[] = ['A4', 'A5', 'Letter', '4x6'];
 const FINISH = [0, 15, 30, 45, 60] as const;
 
@@ -29,6 +31,7 @@ export function normalizeAutoMode(value: unknown): AutoModeSettings {
     enabled: item.enabled === true,
     printPhoto: item.printPhoto !== false,
     printerName: typeof item.printerName === 'string' && item.printerName.length <= 256 ? item.printerName : '',
+    secondPrinterName: typeof item.secondPrinterName === 'string' && item.secondPrinterName.length <= 256 ? item.secondPrinterName : '',
     paper: PAPERS.includes(item.paper as AutoPaper) ? item.paper as AutoPaper : DEFAULT_AUTO_MODE.paper,
     landscape: item.landscape === true,
     copies,
@@ -37,6 +40,15 @@ export function normalizeAutoMode(value: unknown): AutoModeSettings {
   };
 }
 
+/**
+ * The printers to try for one print job, in order. With a second printer, turn 0, 2, 4… start on the first and
+ * 1, 3, 5… on the second (so a busy event wears both evenly); the other one is the fallback if the job fails.
+ */
+export function printerOrder(settings: Pick<AutoModeSettings, 'printerName' | 'secondPrinterName'>, turn: number): string[] {
+  const second = settings.secondPrinterName;
+  if (!second || second === settings.printerName) return [settings.printerName];
+  return turn % 2 === 0 ? [settings.printerName, second] : [second, settings.printerName];
+}
 /** Whether a finished guest round should be printed automatically. */
 export const shouldAutoPrint = (settings: AutoModeSettings, hasComposition: boolean) => settings.enabled && settings.printPhoto && hasComposition;
 /** Seconds before an unattended review finishes by itself, or null when it waits for a tap. */

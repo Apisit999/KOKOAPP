@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { submitAutoPrint } from './print-rotation';
 import type { GuestDisplayPayload, PhotoRecord, SavedPhoto } from '../shared/contract';
 import { printGuestReceipt } from './receipt';
 import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
@@ -241,11 +242,11 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
     if (count < 1) { setMessage(t('พิมพ์ครบตามที่จำกัดไว้แล้ว', 'The print limit has been reached.')); return; }
     setBusy(true); setMessage('');
     try {
-      await window.koko.submitPrintImage(result.bytes, { printerName: auto.printerName, paper: auto.paper, landscape: auto.landscape, copies: count });
+      const usedPrinter = await submitAutoPrint(result.bytes, auto, count);
       recordEventPrints(eventId, count); setEventUsed(eventPrinted(eventId));
       if (sessionId) void window.koko.reportPrints(sessionId, count).catch(() => undefined);
       setPrinted(n => n + count);
-      setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${auto.printerName && auto.printerName !== '__koko_simulated_printer__' ? ` ไปที่ ${auto.printerName}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${auto.printerName ? ` on ${auto.printerName}` : ''}.`));
+      setMessage(t(`ส่งพิมพ์ ${count} ใบแล้ว${usedPrinter && usedPrinter !== '__koko_simulated_printer__' ? ` ไปที่ ${usedPrinter}` : ''}`, `Sent ${count} ${count === 1 ? 'copy' : 'copies'} to print${usedPrinter && usedPrinter !== '__koko_simulated_printer__' ? ` on ${usedPrinter}` : ''}.`));
     } catch (error) { setMessage(error instanceof Error ? error.message : t('พิมพ์ไม่สำเร็จ', 'Printing failed.')); }
     finally { setBusy(false); }
   }
