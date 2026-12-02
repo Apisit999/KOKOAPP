@@ -71,6 +71,8 @@ async function waitFor(win, js, label, timeout = 15000) {
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
+// Pages are reached with the Ctrl+1..6 shortcuts (Digit4 = camera test / capture, Digit6 = this computer), so menu renames do not break the harness.
+const goPage = (win, code) => evaluate(win, `window.dispatchEvent(new KeyboardEvent('keydown', { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code.slice(-1))}, ctrlKey: true, bubbles: true }))`);
 const clickButton = (win, scope, text) => evaluate(win, `(() => { const b = Array.from(document.querySelectorAll(${JSON.stringify(scope)})).find(x => x.textContent.trim() === ${JSON.stringify(text)}); if (b) b.click(); return Boolean(b); })()`);
 const clickCount = (win, n) => evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('[aria-label="Photos per session"] button')).find(x => x.textContent.trim().startsWith(${JSON.stringify(String(n))})); if (b) b.click(); return Boolean(b); })()`);
 const step = (name, data) => report.steps.push({ name, ...data });
@@ -100,7 +102,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'reload with simulated camera';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         stage = 'camera ready';
         await waitFor(win, `Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'Start live preview')`, 'preview button', 15000);
         await clickButton(win, 'button', 'Start live preview');
@@ -167,7 +169,7 @@ app.on('browser-window-created', (_event, win) => {
           if (bad.ok !== false || bad.code !== 'invalid_url') throw new Error('Remote shutter accepted another computer');
           await win.loadFile(html);
           await wait(800);
-          await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ตั้งค่า'); if (b) b.click(); })()`);
+          await goPage(win, 'Digit6');
           await waitFor(win, `Boolean(document.querySelector('details.advanced-settings'))`, 'settings page', 10000);
           await evaluate(win, `document.querySelector('details.advanced-settings').open = true`);
           await waitFor(win, `document.body.innerText.includes('digiCamControl')`, 'remote shutter settings', 10000);
@@ -180,7 +182,7 @@ app.on('browser-window-created', (_event, win) => {
           stage = 'round with the external camera';
           await win.loadFile(html);
           await wait(800);
-          await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ถ่ายภาพ'); if (b) b.click(); })()`);
+          await goPage(win, 'Digit4');
           await waitFor(win, `Boolean(document.querySelector('.camera-select-label select'))`, 'camera select', 15000);
           await evaluate(win, `(() => { const s = document.querySelector('.camera-select-label select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '__external__'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
           await wait(1500);
@@ -251,7 +253,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'shoot a round';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ถ่ายภาพ'); if (b) b.click(); })()`);
+        await goPage(win, 'Digit4');
         await waitFor(win, `Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === 'เริ่มภาพตัวอย่าง')`, 'preview button', 20000);
         await clickButton(win, 'button', 'เริ่มภาพตัวอย่าง');
         await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture ready', 20000);
@@ -338,7 +340,7 @@ app.on('browser-window-created', (_event, win) => {
         const csvDir = path.join(output, 'downloads'); fs.mkdirSync(csvDir, { recursive: true });
         let savedCsv = null;
         win.webContents.session.once('will-download', (_e, item) => { savedCsv = path.join(csvDir, item.getFilename()); item.setSavePath(savedCsv); });
-        await evaluate(win, `(() => { const b = Array.from(document.querySelectorAll('.sidebar nav button')).find(x => x.textContent.trim() === 'ตั้งค่า'); if (b) b.click(); })()`);
+        await goPage(win, 'Digit6');
         await waitFor(win, `Boolean(document.querySelector('details.advanced-settings'))`, 'settings page', 10000);
         await evaluate(win, `document.querySelector('details.advanced-settings').open = true`);
         await evaluate(win, `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'ส่งออกคำตอบแขก (CSV)').click()`);
@@ -487,7 +489,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'video prepare';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button');
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture ready', 20000);
@@ -567,7 +569,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'kill prepare';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button');
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture ready', 20000);
@@ -599,7 +601,7 @@ app.on('browser-window-created', (_event, win) => {
         step('after-kill', { sessionsAdded: sessions.length - state.sessionsBefore, killedStatus: killed?.status, sessionPhotos: (killed?.photoIds ?? []).length, photoCount: status.photoCount, photosAtKill: state.photosAtKill, pendingRecovery: status.pendingRecovery, issues, missing });
         // The app must still work: take a normal 1-photo round and finish it.
         const hasText = text => `Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === ${JSON.stringify(text)})`;
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button');
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, `Boolean(document.querySelector('.capture-disc') && !document.querySelector('.capture-disc').disabled)`, 'capture ready', 20000);
@@ -632,7 +634,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'disk-full prepare';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button');
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, readyJs, 'capture ready', 20000);
@@ -762,7 +764,7 @@ app.on('browser-window-created', (_event, win) => {
         await evaluate(win, `window.koko.setActiveEvent(${JSON.stringify(event.id)})`);
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button', 15000);
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, readyJs, 'capture ready', 20000);
@@ -1008,7 +1010,7 @@ app.on('browser-window-created', (_event, win) => {
         await evaluate(win, `window.koko.saveSlideshowSettings({ enabled: true, secondsPerSlide: 4, limit: 20 })`);
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button', 15000);
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, readyJs, 'capture ready', 20000);
@@ -1146,7 +1148,7 @@ app.on('browser-window-created', (_event, win) => {
         stage = 'prepare capture page';
         await win.loadFile(html, { query: { camera: 'simulated' } });
         await wait(800);
-        await clickButton(win, '.sidebar nav button', 'Capture');
+        await goPage(win, 'Digit4');
         await waitFor(win, hasText('Start live preview'), 'preview button');
         await clickButton(win, 'button', 'Start live preview');
         await waitFor(win, ready, 'capture ready', 20000);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { PhotoboothEvent } from '../shared/contract';
 import { summarizeEvent, type EventSummary } from './event-summary';
+import { forgetEventProfile } from '../shared/event-profile';
 
 type EventListItem = PhotoboothEvent & { photoCount: number };
 const blank = { name: '', date: '', notes: '', receiptMessage: '' };
@@ -40,7 +41,7 @@ export function EventsPage({ events, activeEventId, onRefresh, onMessage, th }: 
   }
   async function remove(item: EventListItem) {
     setError('');
-    try { await window.koko.deleteEvent(item.id); await onRefresh(); if (editingId === item.id) { setEditingId(''); setForm(blank); } }
+    try { await window.koko.deleteEvent(item.id); forgetEventProfile(localStorage, item.id); await onRefresh(); if (editingId === item.id) { setEditingId(''); setForm(blank); } }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not delete this event.'); }
   }
   const [albums, setAlbums] = useState<Awaited<ReturnType<typeof window.koko.listCloudAlbums>> | null>(null);

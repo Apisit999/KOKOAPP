@@ -7,7 +7,7 @@
 export const CAPTURE_KEYS = ['Space', 'Enter', 'NumpadEnter', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowDown', 'F4', 'F5'] as const;
 export const RETAKE_KEYS = ['KeyR', 'Backspace'] as const;
 /** Operator navigation: Ctrl + number, in sidebar order. */
-export const NAV_KEYS: Record<string, string> = { Digit1: 'start', Digit2: 'events', Digit3: 'templates', Digit4: 'studio', Digit5: 'sessions', Digit6: 'settings' };
+export const NAV_KEYS: Record<string, string> = { Digit1: 'event', Digit2: 'events', Digit3: 'shoot', Digit4: 'studio', Digit5: 'sessions', Digit6: 'settings' };
 
 /** Typing in a field must never trigger a shortcut (a barcode scanner or name field would start a round). */
 export function isTypingTarget(target: EventTarget | null) {
@@ -31,7 +31,7 @@ const GUEST_ROWS: Row[] = [
   { keys: ['Esc'], th: 'ยกเลิกการถ่ายที่กำลังนับ / ออกจากโหมดแขก (ต้องใส่ PIN)', en: 'Cancel the countdown / leave guest mode (PIN required)' },
 ];
 const OPERATOR_ROWS: Row[] = [
-  { keys: ['Ctrl + 1 … 6'], th: 'ไปหน้า เริ่มงาน, อีเวนต์, เทมเพลต, ถ่ายภาพ, ผลงาน, ตั้งค่า', en: 'Go to Start, Events, Templates, Capture, Results, Settings' },
+  { keys: ['Ctrl + 1 … 6'], th: 'ไปหน้า งานปัจจุบัน, อีเวนต์ทั้งหมด, ถ่ายโดยช่างภาพ, ทดสอบกล้อง, ผลงาน, ตั้งค่าเครื่อง', en: 'Go to This event, All events, Photographer mode, Camera test, Results, This computer' },
   { keys: ['Ctrl + G'], th: 'เริ่มโหมดแขก', en: 'Start guest mode' },
   { keys: ['F11'], th: 'เต็มจอ / ออกจากเต็มจอ (หน้าพนักงาน)', en: 'Toggle full screen (operator screens)' },
   { keys: ['?', 'F1'], th: 'เปิดหน้ารวมคีย์ลัดนี้', en: 'Open this shortcut list' },
