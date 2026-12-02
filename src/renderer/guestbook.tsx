@@ -27,7 +27,7 @@ export function GuestbookSettingsSection({ th, eventId }: { th: boolean; eventId
       {count !== null && <p className="guestbook-count">{th ? `งานนี้มีคำอวยพรแล้ว ${count} คลิป` : `${count} message(s) for this event so far`} <button type="button" className="text-link" onClick={() => void window.koko.openGuestbookFolder(eventId).catch(() => setError(th ? 'เปิดโฟลเดอร์ไม่ได้ ตรวจว่าเลือกโฟลเดอร์เก็บภาพแล้ว' : 'Could not open the folder. Check the photo folder is set.'))}>{th ? 'เปิดโฟลเดอร์' : 'Open folder'}</button></p>}
       {error && <p className="voice-warning" role="alert">{error}</p>}
     </div>
-    <label><input type="checkbox" checked={settings.enabled} onChange={event => save({ ...settings, enabled: event.target.checked })} />{th ? 'เปิดใช้' : 'On'}</label>
+    <label className="audio-toggle"><input type="checkbox" checked={settings.enabled} onChange={event => save({ ...settings, enabled: event.target.checked })} /> <span>{th ? 'เปิด' : 'On'}</span></label>
     {settings.enabled && <div className="voice-options">
       <label>{th ? 'คำถามบนจอ' : 'Question on screen'}<input value={settings.question} maxLength={120} onChange={event => save({ ...settings, question: event.target.value })} /></label>
       <label>{th ? 'ความยาวสูงสุด' : 'Longest message'}<select value={settings.seconds} onChange={event => save({ ...settings, seconds: Number(event.target.value) as GuestbookSettings['seconds'] })}>

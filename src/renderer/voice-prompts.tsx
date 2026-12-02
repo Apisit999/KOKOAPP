@@ -179,7 +179,7 @@ export function VoiceSettingsSection({ th }: { th: boolean }) {
         ? `เครื่องนี้ยังไม่มีเสียงอ่านภาษาไทย ประโยคที่ไม่ได้อัดจะออกเสียงไม่ถูก แนะนำให้อัดเสียงเองทุกประโยค${window.koko.isMacOS ? ' หรือเพิ่มเสียง Thai (Kanya) ที่ System Settings → Accessibility → Spoken Content' : ''}`
         : `This computer has no Thai reading voice, so lines without a recording will not sound right. Record each line yourself${window.koko.isMacOS ? ', or add the Thai (Kanya) voice in System Settings → Accessibility → Spoken Content' : ''}.`}</p>}
     </div>
-    <label><input type="checkbox" checked={settings.enabled} onChange={event => save({ ...settings, enabled: event.target.checked })} />{th ? 'เปิดใช้' : 'On'}</label>
+    <label className="audio-toggle"><input type="checkbox" checked={settings.enabled} onChange={event => save({ ...settings, enabled: event.target.checked })} /> <span>{th ? 'เปิด' : 'On'}</span></label>
     {settings.enabled && <div className="voice-options">
       {line('ready', th ? 'ก่อนภาพแรก' : 'Before the first photo')}
       {line('next', th ? 'ก่อนภาพถัดไป ({n} = เลขภาพ)' : 'Before the next photo ({n} = number)')}
