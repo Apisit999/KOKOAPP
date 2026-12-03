@@ -28,7 +28,7 @@ type Row = { keys: string[]; th: string; en: string };
 const GUEST_ROWS: Row[] = [
   { keys: ['Space', 'Enter', 'Page Down', 'F4', 'F5'], th: 'เริ่มถ่าย / กด “เสร็จแล้ว” หลังถ่าย (ใช้กับปุ่มกดไร้สาย รีโมตพรีเซนต์ ปุ่ม USB และแป้นเหยียบได้)', en: 'Start a round / press “Done” after a round (works with wireless buttons, presenters, USB buttons and foot pedals)' },
   { keys: ['R', 'Backspace'], th: 'ถ่ายใหม่ (ตอนดูภาพหลังถ่าย เฉพาะโหมดแขก)', en: 'Retake (on the review screen, guest mode only)' },
-  { keys: ['Esc'], th: 'ยกเลิกการถ่ายที่กำลังนับ / ออกจากโหมดแขก (ต้องใส่ PIN)', en: 'Cancel the countdown / leave guest mode (PIN required)' },
+  { keys: ['Esc'], th: 'ยกเลิกการถ่ายที่กำลังนับ / ออกจากโหมดแขกทันที (ไม่ต้องใส่ PIN)', en: 'Cancel the countdown / leave guest mode at once (no PIN)' },
 ];
 const OPERATOR_ROWS: Row[] = [
   { keys: ['Ctrl + 1 … 6'], th: 'ไปหน้า งานปัจจุบัน, อีเวนต์ทั้งหมด, ถ่ายโดยช่างภาพ, ทดสอบกล้อง, ผลงาน, ตั้งค่าเครื่อง', en: 'Go to This event, All events, Photographer mode, Camera test, Results, This computer' },

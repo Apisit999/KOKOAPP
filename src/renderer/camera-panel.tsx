@@ -302,7 +302,7 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && capturingRef.current) { event.preventDefault(); event.stopPropagation(); abortRef.current?.abort(); }
     };
-    // Capture phase: runs before the app-wide Esc handler, so cancelling a countdown does not also open the exit-PIN prompt.
+    // Capture phase: runs before the app-wide Esc handler, so cancelling a countdown does not also leave Guest mode.
     window.addEventListener('keydown', onEscape, true);
     return () => window.removeEventListener('keydown', onEscape, true);
   }, []);

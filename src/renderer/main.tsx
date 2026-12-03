@@ -229,12 +229,8 @@ function App() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && shortcutsOpen) { event.preventDefault(); setShortcutsOpen(false); return; }
       if (event.key === 'Escape') {
-        if (mode === 'guest') {
-          event.preventDefault(); event.stopPropagation();
-          if (exitPromptOpen) { setExitPromptOpen(false); setExitPinInput(''); setExitPinError(''); }
-          else requestGuestExit();
-          return;
-        }
+        // Owner's choice: Esc on the operator's keyboard leaves Guest mode without the PIN; the on-screen button still asks for it.
+        if (mode === 'guest') { event.preventDefault(); event.stopPropagation(); void leaveGuestMode().catch(() => setMessage(th ? 'ออกจากโหมดแขกไม่สำเร็จ' : 'Could not leave Guest mode.')); return; }
         if (activePhoto) { setActivePhoto(null); requestAnimationFrame(() => lastPhotoButton.current?.focus()); return; }
         return;
       }
@@ -260,6 +256,10 @@ function App() {
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [activePhoto, mode, page, exitPromptOpen, shortcutsOpen]);
   useEffect(() => { if (exitPromptOpen && !touchActive()) requestAnimationFrame(() => exitPinInputRef.current?.focus()); }, [exitPromptOpen]);
+  async function leaveGuestMode() {
+    await window.koko.setGuestModeActive(false);
+    setExitPromptOpen(false); setExitPinInput(''); setExitPinError(''); setMode('operator'); await window.koko.setFullscreen(false);
+  }
   function requestGuestExit() { setExitPromptOpen(true); setExitPinInput(''); setExitPinError(''); }
   async function confirmGuestExit() {
     if (verifyingExitPin || exitPinInput.length < 4) return;
@@ -267,8 +267,7 @@ function App() {
     try {
       const accepted = await window.koko.verifyGuestExitPin(exitPinInput);
       if (!accepted) { setExitPinError(th ? 'PIN ไม่ถูกต้อง หรือถูกพักชั่วคราว' : 'Incorrect PIN or temporarily locked.'); return; }
-      await window.koko.setGuestModeActive(false);
-      setExitPromptOpen(false); setExitPinInput(''); setMode('operator'); await window.koko.setFullscreen(false);
+      await leaveGuestMode();
     } catch { setExitPinError(th ? 'ตรวจสอบ PIN ไม่สำเร็จ โปรดลองอีกครั้ง' : 'Could not verify the PIN. Try again.'); }
     finally { setVerifyingExitPin(false); }
   }
