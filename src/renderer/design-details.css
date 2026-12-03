@@ -342,6 +342,16 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .guest-camera-panel.guest-reviewing:has(.guest-composition) .capture-strip { display:none }
 .guest-camera-panel.guest-reviewing .guest-composition img { max-height:min(calc(100vh - 360px), 62vh) }
 
+/* Landscape review with an album QR: finished photo on the left, Done/Retake and the QR on the right, so the
+   guest sees the QR without scrolling (stacked, the QR fell below the bottom of 1080p and 768p screens). */
+@media (orientation: landscape) {
+  .guest-camera-panel.guest-reviewing .studio-left:has(.guest-composition):has(.photo-cloud-share) { grid-template-columns:minmax(0,1fr) minmax(340px,36%); grid-template-rows:auto 1fr; align-items:start }
+  .guest-camera-panel.guest-reviewing .studio-left:has(.photo-cloud-share) > .guest-composition { grid-column:1; grid-row:1 / span 2 }
+  .guest-camera-panel.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:2; grid-row:1; position:static; box-shadow:none }
+  .guest-camera-panel.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:2; grid-row:2 }
+  .guest-camera-panel.guest-reviewing .studio-left:has(.photo-cloud-share) .guest-composition img { max-height:calc(100vh - 250px) }
+}
+
 /* Portrait tablet: content starts at the top, the camera fills the width, and the gold button sits big and
    centred in the lower half (thumb reach) instead of a mostly empty "photos in this round" box. */
 @media (orientation: portrait) {
