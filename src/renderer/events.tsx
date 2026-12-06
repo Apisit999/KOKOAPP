@@ -109,8 +109,10 @@ export const EVENT_THEMES = [
 function LayoutMini({ preset }: { preset: TemplatePreset }) {
   const { width, height } = canvasSize(preset.size, preset.count);
   const flow = sizeInfo(preset.size).flow;
-  const boxHeight = 104;
-  const boxWidth = Math.round(boxHeight * (width / height));
+  // Fit inside 120 x 104 so landscape layouts stay within the narrowest card.
+  const scale = Math.min(104 / height, 120 / width);
+  const boxHeight = Math.round(height * scale);
+  const boxWidth = Math.round(width * scale);
   const grid = preset.count === 4 && flow !== 'strip' ? '1fr 1fr' : flow === 'landscape' ? `repeat(${preset.count}, 1fr)` : '1fr';
   return <div className={`layout-mini ${isLightBackground(preset.background) ? 'light' : ''}`} style={{ width: boxWidth, height: boxHeight, background: preset.background, border: `2px solid ${preset.frame}`, gridTemplateColumns: grid }}>
     {Array.from({ length: preset.count }, (_, index) => <i key={index} />)}
