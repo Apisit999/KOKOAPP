@@ -19,7 +19,7 @@ export const EVENT_TABS = [
 ] as const;
 export type EventTab = typeof EVENT_TABS[number]['id'];
 export type StatusLight = { label: string; state: 'good' | 'warn' | 'bad'; detail: string; onClick?: () => void };
-const PREVIEW_FOR: Record<EventTab, PreviewView | null> = { info: 'welcome', capture: 'welcome', templates: null, screen: 'welcome', share: 'share', print: 'sheet', form: 'form' };
+const PREVIEW_FOR: Record<EventTab, PreviewView | null> = { info: 'welcome', capture: 'welcome', templates: null, screen: null, share: 'share', print: 'sheet', form: 'form' };
 
 /**
  * One place per event: settings sections on the left, a sketch of the guest screen on the right, and on top three status

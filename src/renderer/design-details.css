@@ -768,3 +768,94 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 @media (max-width: 1100px) { .event-body.with-preview { grid-template-columns:170px minmax(0, 1fr) } .event-preview { display:none } }
 @media (max-width: 760px) { .event-body, .event-body.with-preview { grid-template-columns:1fr } .event-sections { position:static; grid-template-columns:repeat(2, 1fr) } }
 .event-tab-body > .storage-settings { max-width:none }
+
+/* U3 guest-screen editor and the scaled drawing of a guest screen (gs-mock is drawn at real screen size, then scaled) */
+.gs-mock-box { position:relative; width:100%; overflow:hidden; border:6px solid #1d1b18; border-radius:10px; box-shadow:0 8px 22px rgba(0,0,0,.16); background:#000 }
+.gs-mock { position:absolute; top:0; left:0; transform-origin:0 0; box-sizing:border-box; display:flex; flex-direction:column; gap:18px; padding:22px 28px; overflow:hidden;
+  background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font); text-align:center }
+.gs-brand { display:flex; align-items:center; gap:12px; padding-bottom:14px; border-bottom:1px solid color-mix(in srgb, var(--g-ink) 18%, transparent); font-family:'Cormorant Garamond', Georgia, serif; font-size:30px; text-align:left }
+.gs-brand img { width:44px; height:44px; border-radius:6px }
+.gs-exit { margin-left:auto; padding:12px 16px; border:1px solid color-mix(in srgb, var(--g-ink) 25%, transparent); border-radius:10px; font-style:normal; font-family:var(--g-body-font); font-size:18px }
+.gs-title { margin:0; font-family:var(--g-title-font); font-size:46px; line-height:1.15; color:var(--g-ink) }
+.gs-message { margin:-8px 0 0; font-size:22px; opacity:.85 }
+.gs-live { position:relative; flex:1; min-height:0; display:grid; place-items:center; overflow:hidden; border-radius:16px; background:var(--g-panel); border:1px solid color-mix(in srgb, var(--g-accent) 40%, transparent) }
+.gs-live img { height:100%; max-width:60%; object-fit:cover; border-radius:10px }
+.gs-strip { display:flex; align-items:center; gap:20px; padding:16px 22px; border-radius:16px; background:var(--g-panel) }
+.gs-strip-note { flex:1; padding:14px; border:1px dashed color-mix(in srgb, var(--g-ink) 25%, transparent); border-radius:8px; text-align:left; font-size:17px; opacity:.7 }
+.gs-shutter { display:grid; justify-items:center; gap:8px; font-size:20px; font-weight:600 }
+.gs-shutter b { width:120px; height:120px; border-radius:50%; background:var(--g-accent); box-shadow:inset 0 0 0 10px color-mix(in srgb, var(--g-accent-ink) 18%, transparent) }
+.gs-count { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:8px; background:rgba(0,0,0,.35); color:var(--g-accent); font-family:var(--g-title-font); font-size:220px; font-weight:700; line-height:1 }
+.gs-count small { font-size:44px; font-weight:600; color:#fff; font-family:var(--g-body-font) }
+.gs-share { flex:1; min-height:0; display:grid; grid-template-columns:1.6fr 1fr; gap:20px }
+.gs-portrait .gs-share { grid-template-columns:1fr; grid-template-rows:1fr auto }
+.gs-result { display:grid; place-items:center; border-radius:16px; background:var(--g-panel) }
+.gs-result > img { max-height:90%; max-width:80%; border-radius:8px }
+.gs-side { display:grid; gap:16px; align-content:start; text-align:left }
+.gs-card { display:grid; gap:10px; padding:22px; border-radius:16px; background:var(--g-panel); border:1px solid color-mix(in srgb, var(--g-accent) 35%, transparent) }
+.gs-card strong { font-family:var(--g-title-font); font-size:28px }
+.gs-card span { font-size:19px; opacity:.85 }
+.gs-buttons { display:flex; flex-wrap:wrap; gap:12px; margin-top:6px }
+.gs-btn { display:inline-grid; place-items:center; min-height:64px; padding:0 28px; border:1px solid color-mix(in srgb, var(--g-ink) 30%, transparent); border-radius:var(--g-radius); font-size:20px; opacity:1 !important }
+.gs-btn.primary { background:var(--g-accent); color:var(--g-accent-ink); border-color:transparent; font-weight:700 }
+.gs-qr-card { grid-template-columns:auto 1fr; align-items:center }
+.gs-qr { width:130px; height:130px; border:10px solid #fff; border-radius:6px; background:#fff repeating-conic-gradient(#111 0 25%, #fff 0 50%) 0 0 / 22px 22px }
+.gs-editor { display:grid; gap:14px; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--panel) }
+.gs-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between }
+.gs-history { display:flex; gap:8px; align-items:center }
+.gs-workspace { display:grid; grid-template-columns:minmax(0, 1fr) 320px; gap:18px; align-items:start }
+.gs-workspace.gs-portrait .gs-stage { max-width:340px; justify-self:center; width:100% }
+.gs-stage { position:sticky; top:68px }
+.gs-panel { display:grid; gap:12px }
+.gs-panel fieldset { display:grid; gap:10px; margin:0; padding:12px 14px; border:1px solid var(--border); border-radius:10px }
+.gs-panel legend { padding:0 6px; font-weight:600 }
+.gs-presets { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px }
+.gs-presets button { display:flex; align-items:center; gap:8px; min-height:40px; padding:6px 10px; border:2px solid; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600 }
+.gs-presets i { width:14px; height:14px; border-radius:50% }
+.gs-colours { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px }
+.gs-colours label { display:flex; align-items:center; gap:8px; font-size:13px }
+.gs-colours input[type=color] { width:38px; height:32px; padding:0; border:1px solid var(--border); border-radius:6px; background:none; cursor:pointer }
+.gs-field { display:grid; gap:4px; font-size:13px }
+.gs-field input, .gs-field select { min-height:38px }
+.gs-check { display:flex; align-items:center; gap:8px; font-size:14px }
+.gs-help { margin:0; color:var(--text-dim); font-size:12px }
+.gs-warning { margin:0; padding:8px 10px; border-radius:8px; background:#fff1e6; color:#8a3b12; font-size:13px }
+.gs-button-row { display:grid; grid-template-columns:110px minmax(0, 1fr) 34px 34px; gap:6px; align-items:center }
+.gs-button-row input:not([type]) { min-height:36px; min-width:0 }
+@media (max-width: 1250px) { .gs-workspace { grid-template-columns:1fr } .gs-stage { position:static } }
+
+/* U3: guest mode follows the event's guest-screen settings (variables set on the app root while in guest mode) */
+.app.guest-themed-app { background:var(--g-bg); color:var(--g-ink) }
+.guest-themed-app .guest-themed { background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font) }
+.guest-themed-app .guest-themed h1 { color:var(--g-ink); font-family:var(--g-title-font) }
+.guest-themed-app .guest-themed .guest-invite { color:var(--g-ink); opacity:.85 }
+.guest-themed-app .guest-themed.has-message .guest-heading p.guest-invite { display:block }
+.guest-themed-app .guest-themed.no-brand .guest-brand-lockup { visibility:hidden }
+.guest-themed-app .guest-toolbar { border-bottom-color:color-mix(in srgb, var(--g-ink) 18%, transparent) }
+.guest-themed-app .guest-toolbar .camera-secondary { color:var(--g-ink); background:transparent; border-color:color-mix(in srgb, var(--g-ink) 25%, transparent) }
+.guest-themed-app .guest-camera-panel .camera-preview,
+.guest-themed-app .guest-camera-panel .capture-strip,
+.guest-themed-app .guest-camera-panel .review-feedback,
+.guest-themed-app .guest-camera-panel .photo-cloud-share,
+.guest-themed-app .guest-camera-panel .guest-composition { background:var(--g-panel); border-color:color-mix(in srgb, var(--g-accent) 40%, transparent); color:var(--g-ink) }
+.guest-themed-app .guest-camera-panel .review-feedback strong { color:var(--g-ink); font-family:var(--g-title-font) }
+.guest-themed-app .guest-camera-panel .review-feedback span,
+.guest-themed-app .guest-camera-panel .photo-cloud-share span,
+.guest-themed-app .guest-camera-panel .capture-caption,
+.guest-themed-app .guest-camera-panel .strip-empty { color:var(--g-ink) }
+.guest-themed-app .guest-camera-panel .capture-disc { background:var(--g-accent); border-color:color-mix(in srgb, var(--g-accent-ink) 25%, transparent); color:var(--g-accent-ink); box-shadow:inset 0 0 0 10px color-mix(in srgb, var(--g-accent-ink) 18%, transparent) }
+.guest-themed-app .guest-camera-panel .review-actions button { border-radius:var(--g-radius); color:var(--g-ink); background:transparent; border:1px solid color-mix(in srgb, var(--g-ink) 30%, transparent); font-family:var(--g-body-font) }
+.guest-themed-app .guest-camera-panel .review-actions .review-confirm { background:var(--g-accent); color:var(--g-accent-ink); border-color:transparent; font-weight:700 }
+.guest-themed-app .guest-camera-panel .countdown-overlay { display:grid; place-content:center; justify-items:center; gap:6px; width:auto; height:auto; min-width:220px; min-height:220px; padding:16px 28px; color:var(--g-accent); font-family:var(--g-title-font) }
+.guest-themed-app .countdown-overlay .countdown-hint { font-size:32px; font-weight:600; color:#fff; font-family:var(--g-body-font) }
+.guest-themed-app .guestbook-open { border-radius:var(--g-radius) }
+/* The drawing is isolated from the operator theme: its words always use the guest-screen colours. */
+.gs-mock-box .gs-mock :is(h1, p, strong, span, small) { color:inherit !important }
+.gs-mock-box .gs-mock .gs-title { color:var(--g-ink) !important; font-size:46px }
+.gs-mock-box .gs-mock .gs-btn.primary, .gs-mock-box .gs-mock .gs-btn.primary * { color:var(--g-accent-ink) !important }
+.gs-mock-box .gs-mock .gs-count { color:var(--g-accent) !important }
+.gs-mock-box .gs-mock .gs-count small { color:#fff !important }
+.gs-toolbar .segmented-control { display:inline-flex; flex-wrap:nowrap }
+.gs-toolbar .segmented-control button { white-space:nowrap }
+.guest-themed-app .guest-brand-lockup .brand-wordmark, .guest-themed-app .guest-brand-lockup .brand-subtitle { color:var(--g-ink) }
+/* the drawing's countdown matches guest mode: a dark disc with the number in the main colour */
+.gs-mock-box .gs-mock .gs-count { inset:auto; position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:340px; height:340px; border-radius:50%; background:rgba(9,9,9,.82); border:2px solid color-mix(in srgb, var(--g-accent) 60%, transparent); font-size:200px }
