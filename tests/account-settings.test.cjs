@@ -43,3 +43,20 @@ test('account settings never change the printers chosen on this computer', () =>
   const merged = mergeAutoMode(local, account);
   assert.deepEqual([merged.printerName, merged.secondPrinterName, merged.copies], ['DNP-A', 'DNP-B', 2]);
 });
+
+test('U7: the guest-screen look from the website is read on its own and applied once per revision of its own', () => {
+  const { parseAccountSettings, guestScreenToApply } = require('../src/shared/account-settings.ts');
+  const base = { revision: 4, mode: 'auto', effective: { countdownSeconds: 5, extraShots: 1, guestPickFrame: true, receiptQr: true, autoMode: { enabled: true } } };
+  assert.equal(parseAccountSettings(base).guestScreen, null, 'older servers send no look');
+  assert.equal(parseAccountSettings({ ...base, guestScreen: { revision: 0, value: {} } }).guestScreen, null);
+  assert.equal(parseAccountSettings({ ...base, guestScreen: 'x' }).guestScreen, null, 'a broken look part is dropped alone');
+  const parsed = parseAccountSettings({ ...base, guestScreen: { revision: 2, value: { style: { background: '#F4F0E6', ink: 'nope' }, welcome: { title: 'Hello' } } } });
+  assert.ok(parsed, 'a damaged look never drops the other settings');
+  assert.equal(parsed.guestScreen.revision, 2);
+  assert.equal(parsed.guestScreen.value.style.background, '#f4f0e6');
+  assert.equal(parsed.guestScreen.value.style.ink, '#f4efe6', 'checked again on the booth');
+  assert.equal(guestScreenToApply(null, parsed).welcome.title, 'Hello');
+  assert.equal(guestScreenToApply(1, parsed).welcome.title, 'Hello');
+  assert.equal(guestScreenToApply(2, parsed), null, 'already applied: a local edit on the booth stays');
+  assert.equal(guestScreenToApply(null, parseAccountSettings(base)), null);
+});

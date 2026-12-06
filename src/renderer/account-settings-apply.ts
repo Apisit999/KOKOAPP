@@ -1,4 +1,5 @@
-import { APPLIED_REVISION_KEY, COUNTDOWN_KEY, mergeAutoMode, shouldApply } from '../shared/account-settings';
+import { APPLIED_REVISION_KEY, APPLIED_SCREEN_REVISION_KEY, COUNTDOWN_KEY, guestScreenToApply, mergeAutoMode, shouldApply } from '../shared/account-settings';
+import { saveGuestScreen } from './guest-screen-ui';
 import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
 import { setGuestExtraShots, setGuestPickFrameEnabled } from './templates';
 
@@ -17,8 +18,12 @@ export async function syncAccountSettings(): Promise<boolean> {
   try {
     const { settings } = await window.koko.refreshAccountSettings();
     if (!settings) return false;
+    // Guest-screen look from the website: goes to the open event, once per revision of its own.
+    const screenRaw = localStorage.getItem(APPLIED_SCREEN_REVISION_KEY);
+    const look = guestScreenToApply(screenRaw === null ? null : Number(screenRaw), settings);
+    if (look && settings.guestScreen) { saveGuestScreen(look); localStorage.setItem(APPLIED_SCREEN_REVISION_KEY, String(settings.guestScreen.revision)); }
     const raw = localStorage.getItem(APPLIED_REVISION_KEY);
-    if (!shouldApply(raw === null ? null : Number(raw), settings)) return false;
+    if (!shouldApply(raw === null ? null : Number(raw), settings)) return Boolean(look);
     const next = settings.effective;
     setGuestExtraShots(next.extraShots);
     setGuestPickFrameEnabled(next.guestPickFrame);
