@@ -1,20 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Keepsake Studio mark: warm gold tile (the program's main colour), a bold rounded "K" and a small sparkle for the flash / a kept moment. -->
   <defs>
-    <linearGradient id="gold" x1="22" y1="17" x2="104" y2="111" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F1D99B"/>
-      <stop offset=".52" stop-color="#D8B56A"/>
-      <stop offset="1" stop-color="#9C8050"/>
+    <linearGradient id="tile" x1="10" y1="6" x2="118" y2="122" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D6A955"/>
+      <stop offset=".55" stop-color="#B8862F"/>
+      <stop offset="1" stop-color="#8A6420"/>
     </linearGradient>
-    <linearGradient id="ground" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#191814"/>
-      <stop offset="1" stop-color="#080808"/>
+    <linearGradient id="shine" x1="64" y1="4" x2="64" y2="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect x="3" y="3" width="122" height="122" rx="34" fill="url(#ground)"/>
-  <rect x="4" y="4" width="120" height="120" rx="33" stroke="url(#gold)" stroke-opacity=".72" stroke-width="1.5"/>
-  <circle cx="64" cy="64" r="43" stroke="url(#gold)" stroke-opacity=".66" stroke-width="1.5"/>
-  <circle cx="64" cy="64" r="36" stroke="url(#gold)" stroke-opacity=".22" stroke-width="1"/>
-  <path d="M49 37v54M49.5 63 78 39M55.5 62 80 89" stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
-  <circle cx="64" cy="64" r="5" fill="#F1D99B"/>
-  <path d="M64 13v5M115 64h-5M64 115v-5M13 64h5" stroke="#F1D99B" stroke-linecap="round" stroke-opacity=".72" stroke-width="2"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#tile)"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#shine)"/>
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="29.25" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="1.5"/>
+  <g stroke="#FFFDF8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 36V94"/>
+    <path d="M80 36L53 63.5L82 94"/>
+  </g>
+  <path d="M101 19C102 24.6 103.9 26.5 109.5 27.5C103.9 28.5 102 30.4 101 36C100 30.4 98.1 28.5 92.5 27.5C98.1 26.5 100 24.6 101 19Z" fill="#FFFDF8"/>
 </svg>

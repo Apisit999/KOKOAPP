@@ -118,7 +118,7 @@ export function PrintLimitsSettings({ th, activeEventId, activeEventName, onMess
 
 export function GuestFramePickSettings({ th }: { th: boolean }) {
   const [on, setOn] = useState(() => guestPickFrameEnabled());
-  return <section className="storage-settings"><div><strong>{th ? 'ให้แขกเลือกกรอบเองบนจอตู้' : 'Guests choose the frame on the booth screen'}</strong><p>{th ? 'ในโหมดแขก จะมีการ์ดกรอบทุกแบบที่คุณสร้างไว้ให้แขกแตะเลือกก่อนถ่าย ระหว่างถ่ายจะล็อกไว้ (ต้องมีเทมเพลตอย่างน้อย 2 แบบ)' : 'In guest mode, every frame you made is shown as a card the guest taps before shooting; it is locked during a round (needs at least 2 templates).'}</p></div><label className="audio-toggle"><input type="checkbox" checked={on} onChange={event => { setGuestPickFrameEnabled(event.target.checked); setOn(event.target.checked); }} /> <span>{th ? 'เปิด' : 'On'}</span></label></section>;
+  return <section className="storage-settings"><div><strong>{th ? 'ให้แขกเลือกกรอบเองบนจอตู้' : 'Guests choose the frame on the booth screen'}</strong><p>{th ? 'ในโหมดแขก จะมีการ์ดกรอบทุกแบบที่คุณสร้างไว้ให้แขกแตะเลือกก่อนถ่าย ระหว่างถ่ายจะล็อกไว้ (ต้องมีเทมเพลตอย่างน้อย 2 แบบ)' : 'In guest mode, every frame you made is shown as a card the guest taps before shooting; it is locked during a round (needs at least 2 templates).'}</p></div><label className="audio-toggle"><input type="checkbox" checked={on} onChange={event => { setGuestPickFrameEnabled(event.target.checked); setOn(event.target.checked); }} /> <span>{on ? (th ? 'เปิดอยู่' : 'On') : (th ? 'ปิดอยู่' : 'Off')}</span></label></section>;
 }
 
 export function GuestExtraShotsSettings({ th }: { th: boolean }) {

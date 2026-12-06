@@ -173,3 +173,25 @@
 .app:not(.contrast) .shell .photo-cloud-share button { background: var(--panel); border-color: var(--border); color: var(--gold) }
 .app:not(.contrast) .shell .photo-cloud-share button.danger-action, .app:not(.contrast) .shell .photo-cloud-share .danger-action { color: #a3341f; border-color: #e7c3bb }
 .app:not(.contrast) .shell .capture-session-photos img { background: #ece6db }
+
+/* Review 2026-12-06: native controls were drawn in the old dark scheme (black squares), and the light theme's
+   "every section is a white card" rule painted over the guest-screen drawing. */
+.app:not(.contrast) .shell { color-scheme: light }
+.app:not(.contrast) .shell .audio-toggle { color: var(--text) }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 26px; margin: 0;
+  border: 1px solid #cfc6b6; border-radius: 999px; background: #e9e3d8; cursor: pointer; transition: background .15s, border-color .15s }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"]:checked { background: var(--accent-fill); border-color: var(--accent-fill) }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"]:checked::after { transform: translateX(20px) }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.app:not(.contrast) .shell .audio-toggle input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed }
+.app:not(.contrast) .shell .gs-mock section.gs-welcome-screen { background: var(--g-bg); border: 0; border-radius: 0; box-shadow: none; padding: 2.5cqmin }
+.app:not(.contrast) .shell .sidebar-license { color: #2f6b42; font-weight: 600 }
+.my-event-cover { color: #2a2218 }
+.my-event-cover .cover-date { display: grid; justify-items: center; gap: 2px }
+.my-event-cover .cover-date b { font: 600 58px/1 var(--font-heading) }
+.my-event-cover .cover-date small, .my-event-cover .cover-nodate small { font: 600 14px/1.4 var(--font-ui); opacity: .8 }
+.my-event-cover .cover-nodate { display: grid; justify-items: center; gap: 6px; opacity: .85 }

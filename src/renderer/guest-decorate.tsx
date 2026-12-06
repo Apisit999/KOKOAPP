@@ -9,7 +9,7 @@ export function DecorateSettingsSection({ th }: { th: boolean }) {
   return <section className="storage-settings"><div><strong>{th ? 'ให้แขกวาดและติดสติกเกอร์บนรูป' : 'Guests draw and add stickers'}</strong><p>{th
     ? 'หลังถ่ายเสร็จ แขกกด "ตกแต่งรูป" เพื่อวาดด้วยนิ้วและแปะสติกเกอร์ก่อนพิมพ์ รูปที่พิมพ์และรูปใน QR จะเป็นแบบที่ตกแต่งแล้ว ส่วนรูปต้นฉบับยังเก็บไว้ครบ ใช้กับเทมเพลตภาพนิ่ง'
     : 'After the round, guests tap "Decorate" to draw with a finger and add stickers before printing. The print and the QR page get the decorated picture; the originals are kept. Still-photo templates only.'}</p></div>
-    <label className="audio-toggle"><input type="checkbox" checked={enabled} onChange={event => { setEnabled(event.target.checked); localStorage.setItem(DECORATE_KEY, JSON.stringify({ enabled: event.target.checked })); }} /> <span>{th ? 'เปิด' : 'On'}</span></label></section>;
+    <label className="audio-toggle"><input type="checkbox" checked={enabled} onChange={event => { setEnabled(event.target.checked); localStorage.setItem(DECORATE_KEY, JSON.stringify({ enabled: event.target.checked })); }} /> <span>{enabled ? (th ? 'เปิดอยู่' : 'On') : (th ? 'ปิดอยู่' : 'Off')}</span></label></section>;
 }
 
 type Point = { x: number; y: number };

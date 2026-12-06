@@ -15,15 +15,19 @@ export function eventDateText(date: string | null | undefined, th: boolean) {
   return Number.isNaN(value.getTime()) ? date : value.toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-const COVER_COLOURS = ['#b8862f', '#8f6b4a', '#5d7a58', '#6f8fb8', '#c0566b', '#7c6aa8', '#3f6f73', '#a5683f'];
-function coverColour(id: string) {
+/** Soft warm tones of the operator theme: the cover is a light gradient so the dark date stays readable. */
+const COVER_TONES: [string, string][] = [['#f3e3bf', '#d6aa5a'], ['#e3ebdc', '#9db394'], ['#f5e1dc', '#d79a9f'], ['#ece4d7', '#bea27e'], ['#dfe5ee', '#93a6c2'], ['#f3e0cf', '#cf9467']];
+function coverStyle(id: string): React.CSSProperties {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return COVER_COLOURS[hash % COVER_COLOURS.length];
+  const [light, deep] = COVER_TONES[hash % COVER_TONES.length];
+  return { background: `linear-gradient(140deg, ${light} 0%, ${light} 35%, ${deep} 100%)` };
 }
-function initials(name: string) {
-  const words = name.replace(/[&+]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2)).toUpperCase();
+/** The cover shows the event's date (big day number, month and year); a camera when the event has no date. */
+function CoverDate({ date, th }: { date: string | null | undefined; th: boolean }) {
+  const parsed = date ? new Date(`${date}T00:00:00`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return <span className="cover-nodate"><Icon name="camera" size={30} /><small>{th ? 'ยังไม่ระบุวัน' : 'No date yet'}</small></span>;
+  return <span className="cover-date"><b>{parsed.getDate()}</b><small>{parsed.toLocaleDateString(th ? 'th-TH' : 'en-GB', { month: 'short', year: 'numeric' })}</small></span>;
 }
 
 /**
@@ -53,7 +57,7 @@ export function MyEventsPage({ events, activeEventId, onRefresh, onMessage, onOp
       const active = item.id === activeEventId;
       const canDelete = item.photoCount === 0 && !active;
       return <article key={item.id} className={`my-event-card ${active ? 'is-active' : ''}`}>
-        <div className="my-event-cover" style={{ background: coverColour(item.id) }} aria-hidden="true">{initials(item.name)}{active && <span className="tag">{th ? 'เปิดอยู่' : 'Open'}</span>}</div>
+        <div className="my-event-cover" style={coverStyle(item.id)} aria-hidden="true"><CoverDate date={item.date} th={th} />{active && <span className="tag">{th ? 'เปิดอยู่' : 'Open'}</span>}</div>
         <div className="my-event-body"><strong>{item.name}</strong><small>{eventDateText(item.date, th)} · {item.photoCount} {th ? 'ภาพ' : item.photoCount === 1 ? 'photo' : 'photos'}</small></div>
         <div className="my-event-actions">
           <button className={active ? 'primary' : 'camera-secondary'} type="button" onClick={() => onOpen(item.id)}>{active ? (th ? 'ไปที่งานนี้' : 'Go to event') : (th ? 'เปิดงาน' : 'Open')}</button>
