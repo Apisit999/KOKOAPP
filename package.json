@@ -9,6 +9,7 @@
     "start": "electron-forge start",
     "start:website-local": "node scripts/start-website-local.cjs",
     "typecheck": "tsc --noEmit",
+    "check:thai": "node scripts/check-thai-text.mjs",
     "test:storage": "node --test tests/photo-store.test.cjs",
     "test:video-storage": "node --test tests/video-store.test.cjs",
     "test:camera": "node --test tests/camera-manager.test.cjs",

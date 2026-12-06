@@ -5,29 +5,36 @@ import { summarizeEvent, type EventSummary } from './event-summary';
 import { Icon } from './icons';
 import { COUNTDOWN_KEY } from '../shared/account-settings';
 import { savedCountdown } from './account-settings-apply';
+import type { GuestTemplate } from './templates';
+import { EventPreview, type PreviewView } from './event-preview';
 
 export const EVENT_TABS = [
-  { id: 'info', th: 'ข้อมูลงาน', en: 'Details' },
-  { id: 'capture', th: 'ถ่ายภาพ', en: 'Capture' },
-  { id: 'templates', th: 'เทมเพลต', en: 'Templates' },
-  { id: 'share', th: 'แชร์', en: 'Sharing' },
-  { id: 'print', th: 'พิมพ์', en: 'Print' },
-  { id: 'screen', th: 'จอแขก', en: 'Guest screen' },
-  { id: 'form', th: 'ฟอร์ม', en: 'Form' }
+  { id: 'info', th: 'ข้อมูลงาน', en: 'Details', hint: { th: 'ชื่อ วันที่ สรุปผล', en: 'Name, date, summary' } },
+  { id: 'capture', th: 'การถ่ายภาพ', en: 'Capture', hint: { th: 'นับถอยหลัง เสียง โหมดอัตโนมัติ', en: 'Countdown, voice, auto mode' } },
+  { id: 'templates', th: 'เลย์เอาต์ภาพ', en: 'Photo layout', hint: { th: 'กรอบ สี ตัวหนังสือ', en: 'Frame, colours, text' } },
+  { id: 'screen', th: 'หน้าจอแขก', en: 'Guest screen', hint: { th: 'จอที่สอง จอวนเรียกแขก', en: 'Second display, attract' } },
+  { id: 'share', th: 'การแชร์', en: 'Sharing', hint: { th: 'QR อีเมล แกลเลอรี', en: 'QR, email, gallery' } },
+  { id: 'print', th: 'การพิมพ์', en: 'Printing', hint: { th: 'จำนวนพิมพ์ เครื่องพิมพ์', en: 'Limits, printer' } },
+  { id: 'form', th: 'ฟอร์มและ PDPA', en: 'Form & consent', hint: { th: 'คำถาม ความยินยอม', en: 'Questions, consent' } }
 ] as const;
 export type EventTab = typeof EVENT_TABS[number]['id'];
+export type StatusLight = { label: string; state: 'good' | 'warn' | 'bad'; detail: string; onClick?: () => void };
+const PREVIEW_FOR: Record<EventTab, PreviewView | null> = { info: 'welcome', capture: 'welcome', templates: null, screen: 'welcome', share: 'share', print: 'sheet', form: 'form' };
 
 /**
- * One place per event (like dslrBooth/LumaBooth): the event's own settings in tabs, and one big button that starts the booth.
- * The tab contents come from the caller, so every settings block keeps working exactly as it did on the old pages.
+ * One place per event: settings sections on the left, a sketch of the guest screen on the right, and on top three status
+ * lights and one big button that starts the booth (or says what to fix first). The section contents come from the caller,
+ * so every settings block keeps working exactly as it did on the old pages.
  */
-export function EventWorkspace({ th, events, activeEventId, tab, onTab, readiness, onRefresh, onMessage, onStartBooth, onShoot, onTestCapture, onAllEvents, children }: {
+export function EventWorkspace({ th, events, activeEventId, tab, onTab, readiness, lights, template, onRefresh, onMessage, onStartBooth, onShoot, onTestCapture, onAllEvents, children }: {
   th: boolean; events: PhotoboothEventWithCount[]; activeEventId: string | null; tab: EventTab; onTab: (tab: EventTab) => void;
-  readiness: ReadinessItem[]; onRefresh: () => Promise<void>; onMessage: (value: string) => void;
+  readiness: ReadinessItem[]; lights: StatusLight[]; template: GuestTemplate | null; onRefresh: () => Promise<void>; onMessage: (value: string) => void;
   onStartBooth: () => void; onShoot: () => void; onTestCapture: () => void; onAllEvents: () => void; children: React.ReactNode;
 }) {
   const active = events.find(item => item.id === activeEventId) ?? null;
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<PreviewView>(PREVIEW_FOR[tab] ?? 'welcome');
+  useEffect(() => { const next = PREVIEW_FOR[tab]; if (next) setView(next); }, [tab]);
   async function open(id: string) {
     setBusy(true);
     try { await window.koko.setActiveEvent(id); await onRefresh(); }
@@ -36,31 +43,39 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
   }
   if (!active) return null; // the shell shows "My events" instead
   const missing = readiness.filter(item => item.state === 'todo');
+  const blocker = missing.find(item => item.blocking);
+  const showPreview = PREVIEW_FOR[tab] !== null;
   return <div className="event-workspace">
     <header className="event-hero">
       <div className="event-hero-title">
         <label className="event-switch"><span className="visually-hidden">{th ? 'สลับงาน' : 'Switch event'}</span>
           <select value={active.id} disabled={busy} onChange={event => event.target.value === '__all' ? onAllEvents() : void open(event.target.value)}>
             {events.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            <option value="__all">{th ? 'จัดการอีเวนต์ทั้งหมด…' : 'Manage all events…'}</option>
+            <option value="__all">{th ? 'ดูงานทั้งหมด…' : 'All events…'}</option>
           </select>
         </label>
         <h1>{active.name}</h1>
         <small>{active.date || (th ? 'ไม่ระบุวันที่' : 'No date')} · {active.photoCount} {th ? 'ภาพ' : 'photos'}</small>
+        <ul className="status-lights">{lights.map(light => <li key={light.label} className={light.state} title={light.detail}>{light.onClick ? <button type="button" onClick={light.onClick}><i aria-hidden="true" />{light.label}</button> : <><i aria-hidden="true" />{light.label}</>}<span className="visually-hidden">: {light.detail}</span></li>)}</ul>
       </div>
       <div className="event-hero-actions">
         <button className="camera-secondary" onClick={onTestCapture}><Icon name="camera" size={16} />{th ? 'ทดสอบกล้อง' : 'Test camera'}</button>
         <button className="camera-secondary" onClick={onShoot}><Icon name="camera" size={16} />{th ? 'ถ่ายโดยช่างภาพ' : 'Photographer mode'}</button>
-        <button className="primary start-booth" onClick={onStartBooth}><span aria-hidden="true">▶</span>{th ? 'เริ่มบูธ' : 'Start booth'}</button>
+        {blocker
+          ? <button className="primary start-booth not-ready" onClick={blocker.onClick}><span className="start-booth-main">{th ? 'ยังเริ่มบูธไม่ได้' : 'Not ready yet'}</span><small>{blocker.title}: {blocker.action} →</small></button>
+          : <button className="primary start-booth" onClick={onStartBooth}><span aria-hidden="true">▶</span>{th ? 'เริ่มบูธ' : 'Start booth'}</button>}
       </div>
     </header>
     {missing.length > 0 && <div className="event-readiness" role="status"><strong>{th ? `ยังไม่พร้อม ${missing.length} ข้อ` : `${missing.length} thing(s) to fix`}</strong>{missing.map(item => <button key={item.title} type="button" onClick={item.onClick}>{item.title}: {item.action} →</button>)}</div>}
-    <nav className="segmented-control event-tabs" role="tablist" aria-label={th ? 'ตั้งค่าของงานนี้' : 'This event’s settings'}>
-      {EVENT_TABS.map(item => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'selected' : ''} onClick={() => onTab(item.id)}>{th ? item.th : item.en}</button>)}
-    </nav>
-    <p className="event-scope-note">{th ? 'เฟรมที่ใช้ นับถอยหลัง โหมดอัตโนมัติ ฟอร์ม จำกัดการพิมพ์ ส่งรูปทางอีเมล เสียงนำแขก วิดีโอเกสต์บุ๊ก และจอวนเรียกแขก จำแยกตามงาน สลับงานแล้วเปลี่ยนตาม ส่วนอื่นใช้ร่วมกันทุกงาน' : 'The frame in use, countdown, auto mode, form, print limits, email sharing, voice guide, video guestbook and attract screen are kept per event and change when you switch; everything else is shared by all events.'}</p>
-    {/* key: blocks read their settings when they mount, so a new event gets fresh copies */}
-    <div className="event-tab-body" key={`${active.id}:${tab}`}>{tab === 'info' ? <EventInfo th={th} event={active} onRefresh={onRefresh} onMessage={onMessage} /> : children}</div>
+    <div className={`event-body ${showPreview ? 'with-preview' : ''}`}>
+      <nav className="event-sections" role="tablist" aria-orientation="vertical" aria-label={th ? 'ตั้งค่าของงานนี้' : 'This event’s settings'}>
+        {EVENT_TABS.map(item => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'selected' : ''} onClick={() => onTab(item.id)}><span>{th ? item.th : item.en}</span><small>{th ? item.hint.th : item.hint.en}</small></button>)}
+        <p className="event-scope-note">{th ? 'ค่าในหน้านี้จำแยกตามงาน สลับงานแล้วเปลี่ยนตาม กล้องและเครื่องพิมพ์อยู่ที่ "ตั้งค่าเครื่อง"' : 'Settings here are kept per event. Cameras and printers live in “This computer”.'}</p>
+      </nav>
+      {/* key: blocks read their settings when they mount, so a new event gets fresh copies */}
+      <div className="event-tab-body" key={`${active.id}:${tab}`}>{tab === 'info' ? <EventInfo th={th} event={active} onRefresh={onRefresh} onMessage={onMessage} /> : children}</div>
+      {showPreview && <EventPreview th={th} eventName={active.name} template={template} view={view} onView={setView} />}
+    </div>
   </div>;
 }
 

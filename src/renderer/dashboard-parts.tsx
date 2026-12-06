@@ -12,7 +12,7 @@ export function cameraReadinessText(status: CameraStatus, th: boolean) {
   return th ? 'เปิดภาพตัวอย่างเพื่อตรวจสอบกล้อง' : 'Start the preview to check the camera.';
 }
 
-export type ReadinessItem = { title: string; detail: string; state: 'ready' | 'todo' | 'optional'; action: string; onClick: () => void };
+export type ReadinessItem = { title: string; detail: string; state: 'ready' | 'todo' | 'optional'; action: string; onClick: () => void; /** Guest mode cannot start until this is done. */ blocking?: boolean };
 
 export function ReadinessChecklist({ items, th }: { items: ReadinessItem[]; th: boolean }) {
   const required = items.filter(item => item.state !== 'optional');
