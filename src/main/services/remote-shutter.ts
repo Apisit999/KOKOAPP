@@ -1,7 +1,7 @@
 /**
  * Remote shutter for a real camera through digiCamControl (free, Windows; Canon, Nikon, Sony).
  * digiCamControl's web server ("Use web server" in its settings, port 5513 by default) takes the picture on
- * GET /?CMD=Capture and saves it to its session folder; KOKO picks the file up through the existing folder import.
+ * GET /?CMD=Capture and saves it to its session folder; Keepsake picks the file up through the existing folder import.
  * Only this computer is allowed (loopback), so a booth never sends commands to another machine on the venue network.
  */
 export const DEFAULT_SHUTTER_URL = 'http://127.0.0.1:5513';

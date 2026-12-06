@@ -172,7 +172,7 @@ const guestGallery = new GuestGalleryServer({
     const ids = galleryItemIds(session);
     if (!ids.length) return null;
     const photosOnly = galleryPhotoIds(session).length;
-    return { title: (session.eventId ? events().get(session.eventId)?.name : null) ?? 'KOKO Photobooth', photoCount: ids.length, ...(ids.length > photosOnly ? { gifFrom: photosOnly } : {}), expiresAt: hit.expiresAt };
+    return { title: (session.eventId ? events().get(session.eventId)?.name : null) ?? 'Keepsake Studio', photoCount: ids.length, ...(ids.length > photosOnly ? { gifFrom: photosOnly } : {}), expiresAt: hit.expiresAt };
   },
   readPhoto: (token, index) => {
     const hit = galleryTokens().resolve(token);
@@ -298,7 +298,7 @@ function submitPrintJob(job: PrintJob) {
     const directory = path.dirname(pngPath);
     const htmlPath = path.join(directory, `${job.id}.html`);
     const pageSize = job.options.paper === '4x6' ? (job.options.landscape ? '6in 4in' : '4in 6in') : job.options.paper;
-    const markup = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:"><style>@page{size:${pageSize};margin:0}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{display:flex;align-items:center;justify-content:center}img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}</style></head><body><img src="${job.fileName}" alt="KOKO Studio print"></body></html>`;
+    const markup = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:"><style>@page{size:${pageSize};margin:0}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{display:flex;align-items:center;justify-content:center}img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}</style></head><body><img src="${job.fileName}" alt="Keepsake Studio print"></body></html>`;
     writeFileSync(htmlPath, markup, { encoding: 'utf8', mode: 0o600 });
     const printWindow = new BrowserWindow({ parent: mainWindow ?? undefined, show: false, width: 800, height: 1000, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true } });
     hidden = printWindow;
@@ -748,7 +748,7 @@ function status(): AppStatus {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 600,
-    backgroundColor: '#080808', title: 'KOKO Studio', show: false,
+    backgroundColor: '#080808', title: 'Keepsake Studio', show: false,
     icon: path.join(__dirname, '../../assets/koko-studio.png'),
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#080808', symbolColor: '#c9aa68', height: 40 } } : {}),
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
@@ -825,7 +825,7 @@ function createGuestDisplayWindow(displayId: number) {
   }
   guestDisplayWindow = new BrowserWindow({
     x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-    backgroundColor: '#080808', title: 'KOKO Studio · Guest Display', show: false,
+    backgroundColor: '#080808', title: 'Keepsake Studio · Guest Display', show: false,
     icon: path.join(__dirname, '../../assets/koko-studio.png'),
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#080808', symbolColor: '#c9aa68', height: 40 } } : {}),
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),

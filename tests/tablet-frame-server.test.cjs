@@ -18,7 +18,7 @@ test('the page and list need the secret token; the list is sanitised', async () 
   await run(async ({ url, base }) => {
     assert.equal((await fetch(`${base}/f/wrongtoken/list`)).status, 404);
     assert.equal((await fetch(`${base}/`)).status, 404);
-    const page = await fetch(url); assert.equal(page.status, 200); assert.match(await page.text(), /KOKO Frames/);
+    const page = await fetch(url); assert.equal(page.status, 200); assert.match(await page.text(), /Keepsake Frames/);
     const data = await (await fetch(`${url}/list`)).json();
     assert.equal(data.activeId, 'a'); assert.equal(data.frames.length, 2);
     assert.equal(data.frames[1].background, '#ffffff', 'a non-hex colour falls back');

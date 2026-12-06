@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-export type IconName = 'camera' | 'image' | 'template' | 'printer' | 'calendar' | 'settings' | 'user' | 'folder' | 'grid' | 'monitor' | 'fit' | 'mirror' | 'arrow' | 'chevron' | 'close' | 'check' | 'plus' | 'capture' | 'download';
+export type IconName = 'camera' | 'image' | 'template' | 'printer' | 'calendar' | 'settings' | 'user' | 'folder' | 'grid' | 'monitor' | 'fit' | 'mirror' | 'arrow' | 'chevron' | 'close' | 'check' | 'plus' | 'capture' | 'download' | 'trash';
 
 const paths: Record<IconName, React.ReactNode> = {
   camera: <><path d="M14 4h-4l-2 3H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></>,
@@ -21,7 +21,8 @@ const paths: Record<IconName, React.ReactNode> = {
   check: <path d="m5 12 4 4L19 6"/>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   capture: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/></>,
-  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></>
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></>,
+  trash: <><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></>
 };
 
 export function Icon({ name, size = 18, strokeWidth = 1.65, ...props }: SVGProps<SVGSVGElement> & { name: IconName; size?: number; strokeWidth?: number }) {

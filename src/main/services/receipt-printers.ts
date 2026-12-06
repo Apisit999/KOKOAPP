@@ -48,7 +48,7 @@ public static class KokoRaw {
     IntPtr h;
     if (!OpenPrinter(name, out h, IntPtr.Zero)) throw new Exception("Could not open printer (error " + Marshal.GetLastWin32Error() + ")");
     try {
-      var di = new DOCINFO { pDocName = "KOKO receipt", pDataType = "RAW" };
+      var di = new DOCINFO { pDocName = "Keepsake receipt", pDataType = "RAW" };
       if (!StartDocPrinter(h, 1, di)) throw new Exception("Printer refused the job (error " + Marshal.GetLastWin32Error() + ")");
       try {
         StartPagePrinter(h); int written;
@@ -69,7 +69,7 @@ const encodeScript = (script: string) => Buffer.from(script, 'utf16le').toString
 export async function sendToWindowsPrinter(name: string, bytes: Uint8Array, exec: ExecFn = defaultExec, platform: string = process.platform): Promise<void> {
   if (typeof name !== 'string' || name.length < 1 || name.length > 200 || /[\u0000-\u001f]/.test(name)) throw new Error('Invalid printer name');
   // macOS: CUPS raw queue. Arguments go straight to lp (no shell), so the name cannot inject anything.
-  if (isMac(platform)) { await exec('lp', ['-d', name, '-o', 'raw', '-t', 'KOKO receipt'], { input: bytes, timeoutMs: 15000 }); return; }
+  if (isMac(platform)) { await exec('lp', ['-d', name, '-o', 'raw', '-t', 'Keepsake receipt'], { input: bytes, timeoutMs: 15000 }); return; }
   await exec(POWERSHELL, [...BASE_ARGS, '-EncodedCommand', encodeScript(RAW_SCRIPT)], { input: Buffer.from(bytes).toString('base64'), env: { KOKO_RECEIPT_PRINTER: name }, timeoutMs: 15000 });
 }
 

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 import { isGif } from '../../shared/gif-encoder.ts';
 
-/** Calls the KOKO Studio website. The license runtime adds device id, product id and the signed entitlement. */
+/** Calls the KOKO MEMORY website. The license runtime adds device id, product id and the signed entitlement. */
 export type StudioCloudApi = { call(route: string, payload: Record<string, unknown>): Promise<unknown> };
 export type StudioUpload = (url: string, bytes: Uint8Array, contentType: string) => Promise<void>;
 /** kind 'gif': an animated GIF / Boomerang clip, uploaded to the same album as the photos. */
@@ -173,7 +173,7 @@ export class StudioCloudClient {
     }
     let serverEventId = index.events[clientEventId];
     if (!serverEventId) {
-      const created = await this.send('/v1/desktop/cloud/events', { clientEventId, name: (input.eventName || 'KOKO event').slice(0, 120), date: input.date ?? null });
+      const created = await this.send('/v1/desktop/cloud/events', { clientEventId, name: (input.eventName || 'Keepsake event').slice(0, 120), date: input.date ?? null });
       if (!isObject(created) || typeof created.eventId !== 'string' || !HEX32.test(created.eventId)) throw new StudioCloudError('bad_response', false);
       serverEventId = created.eventId;
       index = { ...this.read(), events: { ...this.read().events, [clientEventId]: serverEventId } };

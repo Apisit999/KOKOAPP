@@ -34,7 +34,7 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
     catch { onMessage(th ? 'เปิดงานไม่สำเร็จ' : 'Could not open the event.'); }
     finally { setBusy(false); }
   }
-  if (!active) return <EventChooser th={th} events={events} busy={busy} onOpen={id => void open(id)} onRefresh={onRefresh} onMessage={onMessage} onAllEvents={onAllEvents} />;
+  if (!active) return null; // the shell shows "My events" instead
   const missing = readiness.filter(item => item.state === 'todo');
   return <div className="event-workspace">
     <header className="event-hero">
@@ -61,36 +61,6 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
     <p className="event-scope-note">{th ? 'เฟรมที่ใช้ นับถอยหลัง โหมดอัตโนมัติ ฟอร์ม จำกัดการพิมพ์ ส่งรูปทางอีเมล เสียงนำแขก วิดีโอเกสต์บุ๊ก และจอวนเรียกแขก จำแยกตามงาน สลับงานแล้วเปลี่ยนตาม ส่วนอื่นใช้ร่วมกันทุกงาน' : 'The frame in use, countdown, auto mode, form, print limits, email sharing, voice guide, video guestbook and attract screen are kept per event and change when you switch; everything else is shared by all events.'}</p>
     {/* key: blocks read their settings when they mount, so a new event gets fresh copies */}
     <div className="event-tab-body" key={`${active.id}:${tab}`}>{tab === 'info' ? <EventInfo th={th} event={active} onRefresh={onRefresh} onMessage={onMessage} /> : children}</div>
-  </div>;
-}
-
-function EventChooser({ th, events, busy, onOpen, onRefresh, onMessage, onAllEvents }: {
-  th: boolean; events: PhotoboothEventWithCount[]; busy: boolean; onOpen: (id: string) => void; onRefresh: () => Promise<void>; onMessage: (value: string) => void; onAllEvents: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [date, setDate] = useState('');
-  const [creating, setCreating] = useState(false);
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
-    if (!name.trim()) return;
-    setCreating(true);
-    try {
-      const created = await window.koko.createEvent({ name: name.trim(), date: date || null, notes: '', receiptMessage: '' });
-      await window.koko.setActiveEvent(created.id); await onRefresh();
-    } catch { onMessage(th ? 'สร้างงานไม่สำเร็จ' : 'Could not create the event.'); }
-    finally { setCreating(false); }
-  }
-  const recent = [...events].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 8);
-  return <div className="event-chooser">
-    <h1>{th ? 'วันนี้ถ่ายงานไหน?' : 'Which event today?'}</h1>
-    <p className="lead">{th ? 'ทุกอย่างของบูธ (เฟรม ฟอร์ม การแชร์ การพิมพ์ จอแขก) ตั้งแยกตามงาน เปิดงานแล้วกด "เริ่มบูธ" ได้เลย' : 'Everything about the booth (frames, form, sharing, printing, guest screen) is set per event. Open one, then press “Start booth”.'}</p>
-    <form className="event-create-inline" onSubmit={event => void create(event)}>
-      <input required maxLength={80} value={name} onChange={event => setName(event.target.value)} placeholder={th ? 'ชื่องานใหม่ เช่น งานแต่ง นก & บีม' : 'New event name, e.g. Anna & Ben wedding'} />
-      <input type="date" value={date} onChange={event => setDate(event.target.value)} aria-label={th ? 'วันที่' : 'Date'} />
-      <button className="primary" type="submit" disabled={creating || busy}>{creating ? (th ? 'กำลังสร้าง…' : 'Creating…') : (th ? '+ สร้างงานใหม่' : '+ New event')}</button>
-    </form>
-    {recent.length > 0 && <><h2>{th ? 'งานที่มีอยู่' : 'Your events'}</h2><div className="event-chooser-grid">{recent.map(item => <button key={item.id} className="event-chooser-card" disabled={busy} onClick={() => onOpen(item.id)}><strong>{item.name}</strong><small>{item.date || (th ? 'ไม่ระบุวันที่' : 'No date')} · {item.photoCount} {th ? 'ภาพ' : 'photos'}</small><span>{th ? 'เปิดงานนี้ →' : 'Open →'}</span></button>)}</div></>}
-    <button className="text-link" onClick={onAllEvents}>{th ? 'อีเวนต์ทั้งหมดและอัลบั้มจากบัญชี →' : 'All events and account albums →'}</button>
   </div>;
 }
 

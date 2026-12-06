@@ -14,14 +14,14 @@ export function lanAddress(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = 
   return all.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
-const PAGE = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KOKO Camera</title>
+const PAGE = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Keepsake Camera</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#111;color:#f5efe4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center}
 h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.04em}p{margin:0;color:#c9c0ae;line-height:1.5}
 button{width:min(78vw,260px);aspect-ratio:1;border-radius:50%;border:6px solid #d9c9a3;background:#1d1a15;color:#f5efe4;font-size:20px;font-weight:600}
 button:disabled{opacity:.5}#msg{min-height:3em;font-size:17px}.ok{color:#9be3a8}.bad{color:#ff9d9d}
 </style></head><body>
-<h1>KOKO PHOTOBOOTH</h1>
+<h1>KEEPSAKE STUDIO</h1>
 <p id="hint"></p>
 <button id="go" type="button"></button>
 <input id="file" type="file" accept="image/*" capture="environment" hidden>

@@ -95,7 +95,7 @@ class Session {
   private reply(text: string) { if (!this.socket.destroyed) this.socket.write(`${text}\r\n`); }
 
   run() {
-    this.reply('220 KOKO Studio photo receiver ready');
+    this.reply('220 Keepsake Studio photo receiver ready');
     this.socket.on('data', chunk => { 
       this.buffer += chunk.toString('latin1');
       if (this.buffer.length > 4096) { this.socket.destroy(); return; }

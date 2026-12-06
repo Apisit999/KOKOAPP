@@ -68,12 +68,12 @@ export function AccountLinkCard({ th, canLink, onLinked }: { th: boolean; canLin
   }
 
   return <section className="activate-card">
-    <h2>{th ? 'เชื่อมอุปกรณ์กับบัญชี KOKO' : 'Link this device to your KOKO account'}</h2>
+    <h2>{th ? 'เชื่อมอุปกรณ์กับบัญชี KOKO MEMORY' : 'Link this device to your KOKO MEMORY account'}</h2>
     <p>{th ? 'เปิดหน้าเว็บที่ระบบเปิดให้ ลงชื่อเข้าใช้ แล้วกรอกรหัสด้านล่างเพื่อยืนยันอุปกรณ์นี้' : 'Sign in on the browser page opened for you, then enter the code below to approve this device.'}</p>
-    {!start && !complete && <button className="primary" type="button" onClick={() => void begin()} disabled={!canLink || busy}>{busy ? (th ? 'กำลังเปิดหน้าเชื่อมบัญชี…' : 'Opening account link…') : (th ? 'เริ่มเชื่อมบัญชี' : 'Link KOKO account')}</button>}
+    {!start && !complete && <button className="primary" type="button" onClick={() => void begin()} disabled={!canLink || busy}>{busy ? (th ? 'กำลังเปิดหน้าเชื่อมบัญชี…' : 'Opening account link…') : (th ? 'เริ่มเชื่อมบัญชี' : 'Link KOKO MEMORY account')}</button>}
     {!canLink && !complete && <p className="muted">{th ? 'รับสิทธิ์ Free บนอุปกรณ์นี้ก่อน แล้วจึงเชื่อมบัญชีได้' : 'Claim the Free license on this device before linking an account.'}</p>}
-    {start && <div className="account-link-code" role="status"><p>{th ? 'กรอกรหัสนี้บนหน้าเว็บ KOKO' : 'Enter this code on the KOKO page'}</p><strong>{start.userCode}</strong><p className="muted">{th ? `หมดเวลา ${new Date(start.expiresAt).toLocaleTimeString('th-TH')}` : `Expires ${new Date(start.expiresAt).toLocaleTimeString()}`}</p><button className="camera-secondary" type="button" onClick={() => void cancel()}>{th ? 'ยกเลิก' : 'Cancel'}</button></div>}
-    {complete && <p role="status">{th ? 'เชื่อมอุปกรณ์กับบัญชีเรียบร้อยแล้ว' : 'This device is linked to your KOKO account.'}</p>}
+    {start && <div className="account-link-code" role="status"><p>{th ? 'กรอกรหัสนี้บนหน้าเว็บ KOKO MEMORY' : 'Enter this code on the KOKO MEMORY page'}</p><strong>{start.userCode}</strong><p className="muted">{th ? `หมดเวลา ${new Date(start.expiresAt).toLocaleTimeString('th-TH')}` : `Expires ${new Date(start.expiresAt).toLocaleTimeString()}`}</p><button className="camera-secondary" type="button" onClick={() => void cancel()}>{th ? 'ยกเลิก' : 'Cancel'}</button></div>}
+    {complete && <p role="status">{th ? 'เชื่อมอุปกรณ์กับบัญชีเรียบร้อยแล้ว' : 'This device is linked to your KOKO MEMORY account.'}</p>}
     {error && <p className="activation-error" role="alert">{error}</p>}
   </section>;
 }

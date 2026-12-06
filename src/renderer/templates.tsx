@@ -54,7 +54,7 @@ const COLORS = [
   { name: 'Sage', value: '#c7d0bd' }
 ];
 const makeTemplate = (): Template => ({
-  id: '', name: '', count: 2, title: 'A day to remember', footer: 'KOKO STUDIO',
+  id: '', name: '', count: 2, title: 'A day to remember', footer: 'KEEPSAKE STUDIO',
   background: COLORS[0].value, frame: '#d6b36a', showDate: true, logo: '', overlay: '', videoOverlay: '', textLayers: [], videoTextLayers: [], imageLayers: [], videoImageLayers: []
 });
 

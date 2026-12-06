@@ -37,7 +37,7 @@ body { color: var(--text); font-weight: var(--font-regular); line-height: 1.6 }
 .brand-button { display:flex; align-items:center; justify-content:flex-start; gap:10px; min-height:54px; padding:4px 9px 12px }
 .brand-symbol { display:block; flex:0 0 42px; width:42px; height:42px }
 .brand-lockup { display:grid; gap:4px; min-width:0 }
-.brand-lockup .brand-wordmark { font-size:31px; line-height:.92 }
+.brand-lockup .brand-wordmark { font-size:24px; line-height:.92 }
 .brand-lockup small { margin:0; color:var(--gold-pale); font-size:var(--fs-3xs); font-weight:500; letter-spacing:.2em; white-space:nowrap }
 .gate-symbol, .brand-mark, .avatar { font-family: var(--font-heading); font-weight: var(--font-medium) }
 .side-label:lang(th) { font-size: var(--fs-md); line-height: 1.6; letter-spacing: 0 }

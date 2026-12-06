@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 /**
  * Real camera shutter through digiCamControl. When on, a round with the external camera counts down on screen and
- * KOKO presses the shutter itself; the picture still arrives through the folder import (digiCamControl's session folder).
+ * Keepsake presses the shutter itself; the picture still arrives through the folder import (digiCamControl's session folder).
  */
 export type RemoteShutterSettings = { enabled: boolean; url: string };
 const KEY = 'koko.remoteShutter.v1';
@@ -42,18 +42,18 @@ export function RemoteShutterSettingsSection({ th, onMessage }: { th: boolean; o
   }
   // A Mac has no digiCamControl: the USB camera import (gphoto2) presses the shutter, so there is no address to set.
   if (window.koko.isMacOS) return <section className="storage-settings"><div><strong>{th ? 'กดชัตเตอร์กล้องจริงอัตโนมัติ' : 'Automatic camera shutter'}</strong>
-    <p>{th ? 'สำหรับโหมดกล้องภายนอก: โปรแกรมนับถอยหลังบนจอแล้วกดชัตเตอร์กล้องที่ต่อสาย USB ให้เอง ต้องเปิด "ดึงภาพจากกล้องผ่าน USB" ด้านล่างก่อน' : 'For the external camera mode: KOKO counts down on screen and presses the shutter of the USB camera itself. Turn on “USB camera photo import” below first.'}</p>
+    <p>{th ? 'สำหรับโหมดกล้องภายนอก: โปรแกรมนับถอยหลังบนจอแล้วกดชัตเตอร์กล้องที่ต่อสาย USB ให้เอง ต้องเปิด "ดึงภาพจากกล้องผ่าน USB" ด้านล่างก่อน' : 'For the external camera mode: Keepsake counts down on screen and presses the shutter of the USB camera itself. Turn on “USB camera photo import” below first.'}</p>
     <label className="audio-toggle"><input type="checkbox" checked={settings.enabled} onChange={e => update({ ...settings, enabled: e.target.checked })} /> <span>{th ? 'เปิดใช้การกดชัตเตอร์อัตโนมัติ' : 'Press the shutter automatically'}</span></label>
     <button type="button" className="camera-secondary" disabled={testing} onClick={() => void test()}>{testing ? (th ? 'กำลังทดสอบ…' : 'Testing…') : (th ? 'ทดสอบถ่าย 1 รูป' : 'Test: take 1 photo')}</button>
   </div></section>;
   return <section className="storage-settings"><div><strong>{th ? 'กดชัตเตอร์กล้องจริงอัตโนมัติ (digiCamControl)' : 'Automatic camera shutter (digiCamControl)'}</strong>
     <p>{th
       ? 'สำหรับโหมดกล้องภายนอก: โปรแกรมนับถอยหลังบนจอแล้วกดชัตเตอร์กล้องให้เอง รองรับ Canon, Nikon, Sony ผ่าน digiCamControl (ฟรี) ในเครื่องนี้'
-      : 'For the external camera mode: KOKO counts down on screen and presses the camera shutter itself. Works with Canon, Nikon and Sony through digiCamControl (free) on this computer.'}</p>
+      : 'For the external camera mode: Keepsake counts down on screen and presses the camera shutter itself. Works with Canon, Nikon and Sony through digiCamControl (free) on this computer.'}</p>
     <ol>
       <li>{th ? 'ติดตั้งและเปิด digiCamControl ต่อกล้องด้วยสาย USB' : 'Install and open digiCamControl, connect the camera by USB.'}</li>
       <li>{th ? 'ใน digiCamControl: Settings → Webserver → เปิด "Use web server" (พอร์ต 5513)' : 'In digiCamControl: Settings → Webserver → turn on "Use web server" (port 5513).'}</li>
-      <li>{th ? 'ตั้งโฟลเดอร์เซฟรูปของ digiCamControl ให้ตรงกับโฟลเดอร์ที่ KOKO ดึงรูป (โหมดโฟลเดอร์)' : 'Point digiCamControl\'s save folder at the folder KOKO imports from (folder mode).'}</li>
+      <li>{th ? 'ตั้งโฟลเดอร์เซฟรูปของ digiCamControl ให้ตรงกับโฟลเดอร์ที่ Keepsake ดึงรูป (โหมดโฟลเดอร์)' : 'Point digiCamControl\'s save folder at the folder Keepsake imports from (folder mode).'}</li>
     </ol>
     <label className="audio-toggle"><input type="checkbox" checked={settings.enabled} onChange={e => update({ ...settings, enabled: e.target.checked })} /> <span>{th ? 'เปิดใช้การกดชัตเตอร์อัตโนมัติ' : 'Press the shutter automatically'}</span></label>
     <div className="auto-mode-grid">

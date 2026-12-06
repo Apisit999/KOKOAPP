@@ -5,7 +5,7 @@ import { Icon } from './icons';
 
 export function cameraReadinessText(status: CameraStatus, th: boolean) {
   if (status === 'ready') return th ? 'กล้องพร้อมใช้งาน' : 'Camera is ready.';
-  if (status === 'permission-denied') return th ? 'อนุญาตให้ KOKO ใช้กล้อง' : 'Allow KOKO to use the camera.';
+  if (status === 'permission-denied') return th ? 'อนุญาตให้ Keepsake ใช้กล้อง' : 'Allow Keepsake to use the camera.';
   if (status === 'not-found') return th ? 'ไม่พบกล้องที่เชื่อมต่อ' : 'No camera was found.';
   if (status === 'busy') return th ? 'กล้องกำลังใช้งานโดยโปรแกรมอื่น' : 'Another app is using the camera.';
   if (status === 'disconnected') return th ? 'กล้องหลุดการเชื่อมต่อ' : 'Camera disconnected.';
@@ -45,7 +45,7 @@ export function GuestPreviewPage({ th, active, displays, selectedDisplayId, onSe
   onGuestMode: () => void;
 }) {
   return <div className="guest-preview-layout">
-    <section className="guest-preview-stage"><img src="./demo/portrait-one.svg" alt=""/><div className="guest-preview-copy"><img src="./koko-studio-mark.png" alt=""/><span className="brand-wordmark">KOKO</span><small>YOUR MOMENT STARTS HERE</small></div><div className="guest-preview-badge"><i/> {th ? 'ตัวอย่างหน้าจอแขก' : 'GUEST DISPLAY PREVIEW'}</div></section>
+    <section className="guest-preview-stage"><img src="./demo/portrait-one.svg" alt=""/><div className="guest-preview-copy"><img src="./koko-studio-mark.png" alt=""/><span className="brand-wordmark">Keepsake</span><small>YOUR MOMENT STARTS HERE</small></div><div className="guest-preview-badge"><i/> {th ? 'ตัวอย่างหน้าจอแขก' : 'GUEST DISPLAY PREVIEW'}</div></section>
     <section className="guest-preview-controls"><span className="panel-kicker">DISPLAY SETUP</span><h2>{th ? 'หน้าจอที่สอง' : 'Second display'}</h2><p>{active ? (th ? 'กำลังเปิดหน้าจอแขกบนจอที่สอง' : 'The guest display is open on your second screen.') : displays.length ? (th ? 'เลือกจอแล้วเปิดหน้าจอแขกได้' : 'Choose a display and open the guest screen.') : (th ? 'ยังไม่พบจอที่สอง แต่ดูตัวอย่างหน้าจอนี้และทดลองโหมดแขกได้' : 'No second display detected. You can still preview this screen and try Guest mode.')}</p><label className="guest-display-target"><span>{th ? 'เลือกจอ' : 'Choose display'}</span><select value={selectedDisplayId ?? ''} onChange={event => onSelectDisplay(Number(event.target.value))} disabled={!displays.length}>{displays.length ? displays.map(display => <option key={display.id} value={display.id}>{display.label} · {display.width}×{display.height}</option>) : <option value="">{th ? 'ยังไม่พบจอที่สอง' : 'No second display found'}</option>}</select></label><button className="primary" type="button" onClick={onOpenDisplay} disabled={active || !displays.length}>{th ? 'เปิดบนจอที่สอง' : 'Open on second display'} <Icon name="arrow" size={15}/></button>{active && <button className="camera-secondary" type="button" onClick={onCloseDisplay}>{th ? 'ปิดจอแขก' : 'Close guest display'}</button>}<hr/><SlideshowSettingsBlock th={th}/><hr/><h2>{th ? 'ทดลองโหมดแขก' : 'Try Guest mode'}</h2><p>{th ? 'ไม่มีกล้องก็ใช้ภาพตัวอย่างทดสอบเทมเพลต คลังภาพ และอัลบั้มได้' : 'Use built-in sample photos to try templates, the library, and private albums without a camera.'}</p><button className="camera-secondary" type="button" onClick={onGuestMode}>{th ? 'เปิดโหมดแขกแบบเต็มจอ' : 'Open full-screen Guest mode'} <Icon name="arrow" size={15}/></button></section>
   </div>;
 }

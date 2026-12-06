@@ -1,0 +1,167 @@
+/*
+ * Keepsake Studio operator theme (UI plan U0, docs/UI_REDESIGN_PLAN_TH.md).
+ * Light, warm and easy to read. Only the operator screens (.shell) use it; the guest screens keep their own look,
+ * and the high-contrast switch keeps the old black theme. Loaded after style.css and design-details.css.
+ */
+.app:not(.contrast) .shell {
+  /* surfaces */
+  --bg: #f6f3ee;
+  --sidebar: #fbfaf7;
+  --panel: #ffffff;
+  --raised: #f1ece3;
+  /* text: body 15.9:1, secondary 9:1, dim 5.4:1 on white */
+  --text: #1c1a17;
+  --secondary: #4a453d;
+  --text-soft: #4a453d;
+  --text-dim: #6b655b;
+  /* one accent: deep gold, 5.1:1 on white (AA for text) */
+  --gold: #8a6420;
+  --gold-light: #7a581b;
+  --gold-pale: #8a6420;
+  --gold-muted: #9d8458;
+  --gold-highlight: #f3e4c0;
+  --gold-sheen: rgba(138,100,32,.08);
+  --gold-halo: rgba(138,100,32,.10);
+  --accent-fill: #b8862f;
+  --accent-fill-hover: #a5762a;
+  --accent-soft: #f6ecd6;
+  /* status */
+  --green: #2e7a4b;
+  --sage: #2e7a4b;
+  --red: #b23b2c;
+  --amber: #9a6400;
+  /* lines */
+  --border: #e2dbcf;
+  --studio-border: #e2dbcf;
+  --line-faint: #efe9df;
+  --line-soft: #e9e2d6;
+  --line-mid: #e2dbcf;
+  --line-strong: #d6cdbd;
+  /* type and shape */
+  --fs-xs: 13px; --fs-sm: 14px; --fs-md: 15px; --fs-base: 16px; --fs-lg: 17px; --fs-xl: 19px;
+  --radius: 12px;
+  --shadow-card: 0 1px 2px rgba(40,30,10,.05), 0 4px 16px rgba(40,30,10,.05);
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font-ui);
+}
+
+/* ---------- frame: sidebar, top bar, footer ---------- */
+.app:not(.contrast) .shell .sidebar { background: var(--sidebar); border-right: 1px solid var(--border); box-shadow: none }
+.app:not(.contrast) .shell .sidebar::before, .app:not(.contrast) .shell .sidebar::after,
+.app:not(.contrast) .shell .workspace::before, .app:not(.contrast) .shell .workspace::after { display: none }
+.app:not(.contrast) .shell .brand-wordmark { color: var(--text); font-family: var(--font-heading); font-weight: 600; letter-spacing: .02em }
+.app:not(.contrast) .shell .brand-lockup small, .app:not(.contrast) .shell .brand-subtitle { color: var(--gold); letter-spacing: .12em }
+.app:not(.contrast) .shell .brand-symbol { filter: none }
+.app:not(.contrast) .shell .side-label { color: var(--text-dim); font-size: 12px; font-weight: 600; letter-spacing: .08em }
+.app:not(.contrast) .shell nav button { color: var(--secondary); border: 1px solid transparent; border-radius: 10px; min-height: 44px; font-size: 16px; font-weight: 500; background: transparent }
+.app:not(.contrast) .shell nav button:hover { background: var(--raised); color: var(--text) }
+.app:not(.contrast) .shell nav button.active { background: var(--accent-soft); border-color: #e8d6ad; color: var(--text); box-shadow: none }
+.app:not(.contrast) .shell nav button.active .nav-icon { color: var(--gold) }
+.app:not(.contrast) .shell .nav-icon { color: var(--text-dim) }
+.app:not(.contrast) .shell .workspace { background: var(--bg); border: 0; border-radius: 0; box-shadow: none }
+.app:not(.contrast) .shell .topbar { background: rgba(251,250,247,.92); border-bottom: 1px solid var(--border); backdrop-filter: blur(8px) }
+.app:not(.contrast) .shell .topbar-title, .app:not(.contrast) .shell .crumb { color: var(--text-dim) }
+.app:not(.contrast) .shell .topbar-title > span:last-child { color: var(--text); font-weight: 600 }
+.app:not(.contrast) .shell .topbar-actions button, .app:not(.contrast) .shell .license-chip, .app:not(.contrast) .shell .camera-top-status {
+  color: var(--secondary); background: var(--panel); border: 1px solid var(--border); border-radius: 999px }
+.app:not(.contrast) .shell .camera-top-status.good, .app:not(.contrast) .shell .license-chip.is-active { color: var(--green); border-color: #bcdcc7; background: #eef7f1 }
+.app:not(.contrast) .shell footer { color: var(--text-dim); background: transparent; border-top: 1px solid var(--border) }
+.app:not(.contrast) .shell .sidebar-footer, .app:not(.contrast) .shell .sidebar-account { color: var(--secondary); border-color: var(--border) }
+
+/* ---------- text ---------- */
+.app:not(.contrast) .shell .page-content h1, .app:not(.contrast) .shell h1 { color: var(--text); font-family: var(--font-ui); font-weight: 600; letter-spacing: -.01em }
+.app:not(.contrast) .shell h2, .app:not(.contrast) .shell h3 { color: var(--text); font-family: var(--font-ui); font-weight: 600 }
+.app:not(.contrast) .shell .lead, .app:not(.contrast) .shell p { color: var(--secondary) }
+.app:not(.contrast) .shell small, .app:not(.contrast) .shell .muted { color: var(--text-dim) }
+.app:not(.contrast) .shell .eyebrow, .app:not(.contrast) .shell .panel-kicker { color: var(--gold) }
+.app:not(.contrast) .shell .text-link { color: var(--gold); font-weight: 600 }
+
+/* ---------- controls ---------- */
+.app:not(.contrast) .shell button.primary, .app:not(.contrast) .shell .primary {
+  background: var(--accent-fill); color: #fff; border: 1px solid var(--accent-fill); border-radius: 10px; min-height: 44px; font-weight: 600; box-shadow: 0 1px 2px rgba(80,55,10,.15); text-shadow: none }
+.app:not(.contrast) .shell button.primary:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover) }
+.app:not(.contrast) .shell button.primary:disabled { background: #d9cdb6; border-color: #d9cdb6; color: #fff; opacity: 1 }
+.app:not(.contrast) .shell .camera-secondary, .app:not(.contrast) .shell button.secondary {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; min-height: 44px; font-weight: 500 }
+.app:not(.contrast) .shell .camera-secondary:hover:not(:disabled) { background: var(--raised); border-color: #c9bda6 }
+.app:not(.contrast) .shell input, .app:not(.contrast) .shell select, .app:not(.contrast) .shell textarea {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; min-height: 44px; font-family: var(--font-ui); font-size: 16px }
+.app:not(.contrast) .shell input::placeholder, .app:not(.contrast) .shell textarea::placeholder { color: #8f887c }
+.app:not(.contrast) .shell input:focus-visible, .app:not(.contrast) .shell select:focus-visible, .app:not(.contrast) .shell textarea:focus-visible, .app:not(.contrast) .shell button:focus-visible {
+  outline: 3px solid rgba(184,134,47,.45); outline-offset: 2px }
+.app:not(.contrast) .shell input[type="checkbox"], .app:not(.contrast) .shell input[type="radio"], .app:not(.contrast) .shell input[type="range"] { min-height: 0; accent-color: var(--accent-fill) }
+.app:not(.contrast) .shell input[type="date"] { color-scheme: light }
+.app:not(.contrast) .shell label { color: var(--text) }
+.app:not(.contrast) .shell .segmented-control { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 4px }
+.app:not(.contrast) .shell .segmented-control button { color: var(--secondary); background: transparent; border: 0; border-radius: 9px; min-height: 40px; font-weight: 500 }
+.app:not(.contrast) .shell .segmented-control button.selected, .app:not(.contrast) .shell .segmented-control button[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(40,30,10,.12); font-weight: 600 }
+
+/* ---------- cards and sections ---------- */
+.app:not(.contrast) .shell section, .app:not(.contrast) .shell .storage-settings, .app:not(.contrast) .shell .settings,
+.app:not(.contrast) .shell .event-form, .app:not(.contrast) .shell .event-card, .app:not(.contrast) .shell .event-stats,
+.app:not(.contrast) .shell .activate-card, .app:not(.contrast) .shell .account-state, .app:not(.contrast) .shell .plan-state,
+.app:not(.contrast) .shell .photo-card, .app:not(.contrast) .shell .empty-state {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); color: var(--text) }
+.app:not(.contrast) .shell section section { box-shadow: none }
+.app:not(.contrast) .shell .event-readiness { background: #fff6e6; border: 1px solid #efd9a8; color: var(--text); border-radius: var(--radius) }
+.app:not(.contrast) .shell .event-readiness button { color: var(--amber); background: transparent }
+.app:not(.contrast) .shell .status-dot.good { color: var(--green) }
+.app:not(.contrast) .shell .event-error, .app:not(.contrast) .shell .activation-error, .app:not(.contrast) .shell [role="alert"] { color: var(--red) }
+.app:not(.contrast) .shell .photo-modal { background: var(--panel); color: var(--text) }
+
+/* ---------- My events (U1) ---------- */
+.my-events { display: grid; gap: 24px; max-width: 1180px }
+.my-events-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap }
+.my-events-head h1 { margin: 0 }
+.my-events-head p { margin: 6px 0 0 }
+.my-events-new { display: inline-flex; align-items: center; gap: 8px; padding: 0 20px; font-size: 16px }
+.my-events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px }
+.my-event-card { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-card) }
+.my-event-card.is-active { border-color: #d8b878; box-shadow: 0 0 0 3px #f3e4c0, var(--shadow-card) }
+.my-event-cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; color: rgba(255,255,255,.95); font: 600 34px/1 var(--font-heading); letter-spacing: .02em }
+.my-event-cover .tag { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--green); font: 600 12px/1.6 var(--font-ui) }
+.my-event-body { display: grid; gap: 4px; padding: 14px 16px 4px }
+.my-event-body strong { font-size: 18px; font-weight: 600; color: var(--text); overflow-wrap: anywhere }
+.my-event-body small { font-size: 14px }
+.my-event-actions { display: flex; gap: 8px; padding: 12px 16px 16px }
+.my-event-actions button { flex: 1; min-height: 42px; padding: 0 10px }
+.my-event-actions .icon-only { flex: 0 0 42px; padding: 0; display: grid; place-items: center }
+.my-events-empty { display: grid; justify-items: center; gap: 10px; padding: 48px 24px; text-align: center; background: var(--panel); border: 1px dashed var(--line-strong); border-radius: 14px }
+.my-events-empty strong { font-size: 20px; color: var(--text) }
+.my-events-more { display: grid; gap: 12px }
+.my-events-more > summary { cursor: pointer; color: var(--secondary); font-weight: 600; font-size: 15px; min-height: 32px }
+
+/* ---------- New event wizard (U1) ---------- */
+.wizard-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(28,26,23,.45) }
+.wizard { width: min(880px, 100%); max-height: calc(100vh - 48px); display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; background: #fff; color: #1c1a17; border-radius: 18px; box-shadow: 0 24px 64px rgba(20,15,5,.3); font-family: var(--font-ui) }
+.wizard-head { display: grid; gap: 14px; padding: 22px 28px 16px; border-bottom: 1px solid #ece6db }
+.wizard-head h2 { margin: 0; font-size: 22px; font-weight: 600; color: #1c1a17 }
+.wizard-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none }
+.wizard-steps li { display: flex; align-items: center; gap: 8px; color: #6b655b; font-size: 14px; font-weight: 500 }
+.wizard-steps li + li::before { content: ''; width: 28px; height: 1px; background: #d6cdbd }
+.wizard-steps b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #d6cdbd; font-size: 13px }
+.wizard-steps li.done b, .wizard-steps li.current b { background: #b8862f; border-color: #b8862f; color: #fff }
+.wizard-steps li.current { color: #1c1a17; font-weight: 600 }
+.wizard-body { overflow: auto; padding: 24px 28px }
+.wizard-body label { display: grid; gap: 8px; margin-bottom: 18px; font-size: 15px; font-weight: 600; color: #1c1a17 }
+.wizard-body input { min-height: 48px; padding: 0 14px; border: 1px solid #d6cdbd; border-radius: 10px; font: 400 17px var(--font-ui); color: #1c1a17; background: #fff }
+.wizard-body input[type="date"] { color-scheme: light; max-width: 260px }
+.wizard-hint { margin: -8px 0 0; color: #6b655b; font-size: 14px }
+.wizard-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
+.wizard-choice { display: grid; gap: 0; overflow: hidden; padding: 0; text-align: left; background: #fff; border: 2px solid #e2dbcf; border-radius: 14px; cursor: pointer; color: #1c1a17; font-family: var(--font-ui) }
+.wizard-choice:hover { border-color: #cdb98f }
+.wizard-choice[aria-checked="true"] { border-color: #b8862f; box-shadow: 0 0 0 3px #f3e4c0 }
+.wizard-swatch { display: grid; place-items: center; aspect-ratio: 4 / 3; font: 600 22px/1.1 var(--font-heading); text-align: center; padding: 10px }
+.wizard-choice span { display: block; padding: 10px 12px 2px; font-size: 16px; font-weight: 600 }
+.wizard-choice small { display: block; padding: 0 12px 12px; color: #6b655b; font-size: 13px }
+.wizard-layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px }
+.layout-mini { display: grid; gap: 4px; margin: 12px auto 4px; padding: 6px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.18) }
+.layout-mini i { display: block; border-radius: 2px; background: rgba(255,255,255,.55) }
+.layout-mini.light i { background: rgba(0,0,0,.14) }
+.wizard-foot { display: flex; justify-content: space-between; gap: 12px; padding: 16px 28px; border-top: 1px solid #ece6db; background: #fbfaf7 }
+.wizard-foot button { min-height: 46px; padding: 0 22px; border-radius: 10px; font: 600 16px var(--font-ui); cursor: pointer }
+.wizard-foot .ghost { background: transparent; border: 1px solid #d6cdbd; color: #1c1a17 }
+.wizard-foot .go { background: #b8862f; border: 1px solid #b8862f; color: #fff }
+.wizard-foot .go:disabled { background: #d9cdb6; border-color: #d9cdb6; cursor: default }
+.wizard-error { color: #b23b2c; font-size: 15px; margin: 8px 0 0 }

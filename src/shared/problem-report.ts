@@ -20,13 +20,13 @@ export function buildProblemReport(info: ProblemReportInfo) {
   const body = [
     description || '(no description)',
     '',
-    '--- KOKO Studio ---',
+    '--- Keepsake Studio ---',
     `App: ${info.version}`,
     `System: ${info.platform} ${info.arch} ${info.osRelease}`,
     `Electron: ${info.electron}`,
     `License: ${info.licenseState}`
   ].join('\n');
-  const subject = `KOKO Studio problem report (${info.version})`;
+  const subject = `Keepsake Studio problem report (${info.version})`;
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return { subject, body, mailto };
 }

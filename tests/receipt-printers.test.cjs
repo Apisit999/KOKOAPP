@@ -80,7 +80,7 @@ test('macOS: receipts go to CUPS as raw bytes, printers come from lpstat, serial
   const exec = async (file, args, options) => { calls.push({ file, args, input: options.input }); return file === 'lpstat' ? 'EPSON_TM_T82X\nXP-58\n' : ''; };
   await sendToWindowsPrinter('EPSON_TM_T82X', bytes, exec, 'darwin');
   assert.deepEqual(calls[0].file, 'lp');
-  assert.deepEqual(calls[0].args, ['-d', 'EPSON_TM_T82X', '-o', 'raw', '-t', 'KOKO receipt'], 'no shell: the name is one argument');
+  assert.deepEqual(calls[0].args, ['-d', 'EPSON_TM_T82X', '-o', 'raw', '-t', 'Keepsake receipt'], 'no shell: the name is one argument');
   assert.deepEqual([...calls[0].input], [...bytes], 'the bytes themselves, not base64');
   assert.deepEqual(await listWindowsPrinters(exec, 'darwin'), ['EPSON_TM_T82X', 'XP-58']);
   assert.deepEqual(await listSerialPorts(exec, 'darwin', async () => ['cu.usbserial-1410', 'tty.usbserial-1410', 'cu.debug-console', 'disk0', 'cu.Bluetooth-Incoming-Port']), ['/dev/cu.Bluetooth-Incoming-Port', '/dev/cu.usbserial-1410']);

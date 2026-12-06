@@ -116,7 +116,7 @@ export class LicenseRuntime {
     if (!entitlement) throw new Error('Claim the Free license before linking an account');
     const response = await this.request('/v1/desktop/device-authorizations', {
       method: 'POST', body: JSON.stringify({
-        deviceId: this.getDeviceId(), productId: this.options.productId, entitlement, deviceName: 'KOKO Studio Desktop'
+        deviceId: this.getDeviceId(), productId: this.options.productId, entitlement, deviceName: 'Keepsake Studio Desktop'
       })
     });
     const body: unknown = await this.readJson(response);
@@ -238,7 +238,7 @@ export class LicenseRuntime {
     return { id: body.id, ownerKey: body.ownerKey, shareKey: body.shareKey, label: body.label, createdAt: body.createdAt, expiresAt: body.expiresAt };
   }
 
-  /** Account cloud storage on the KOKO website. Adds device, product and the signed entitlement; the server decides ownership and quota. */
+  /** Account cloud storage on the KOKO MEMORY website. Adds device, product and the signed entitlement; the server decides ownership and quota. */
   async studioCloudCall(route: string, payload: Record<string, unknown>): Promise<unknown> {
     if (!this.isConfigured()) throw new StudioCloudError('cloud_not_configured', true);
     const status = await this.getStatus();

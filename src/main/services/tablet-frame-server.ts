@@ -18,7 +18,7 @@ export type TabletFrameDeps = {
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const safeColor = (value: string, fallback: string) => (COLOR.test(value) ? value : fallback);
 
-const PAGE = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>KOKO Frames</title>
+const PAGE = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Keepsake Frames</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#111;color:#f5efe4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:28px 20px 40px;-webkit-tap-highlight-color:transparent}
 h1{margin:0 0 6px;text-align:center;font-size:clamp(24px,4vw,40px);font-weight:600}p.sub{margin:0 0 24px;text-align:center;color:#c9c0ae;font-size:clamp(15px,2vw,20px)}

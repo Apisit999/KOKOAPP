@@ -22,7 +22,7 @@ const RATE_PER_MINUTE = 240;
 function esc(value: string) { return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string); }
 
 export function galleryPage(round: GalleryRound, token: string): string {
-  const title = esc(round.title || 'KOKO Photobooth');
+  const title = esc(round.title || 'Keepsake Studio');
   const base = `/s/${token}`;
   const items = Array.from({ length: round.photoCount }, (_, i) => i);
   const grid = items.map(i => `<button class="cell" type="button" data-i="${i}" aria-label="${i + 1}"><img src="${base}/p/${i}?size=thumb" alt="" loading="lazy" width="400" height="400"></button>`).join('');
@@ -84,7 +84,7 @@ $('all').onclick=function(){
 }
 
 function expiredPage(): string {
-  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KOKO</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#f5efe4;font-family:system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="font-size:20px">ลิงก์นี้หมดอายุหรือถูกยกเลิกแล้ว</h1><p style="color:#c9c0ae">This link has expired or was removed.<br>ติดต่อเจ้าหน้าที่ของงานเพื่อขอรูปอีกครั้ง</p></div></body></html>`;
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Keepsake Studio</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#f5efe4;font-family:system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="font-size:20px">ลิงก์นี้หมดอายุหรือถูกยกเลิกแล้ว</h1><p style="color:#c9c0ae">This link has expired or was removed.<br>ติดต่อเจ้าหน้าที่ของงานเพื่อขอรูปอีกครั้ง</p></div></body></html>`;
 }
 
 /** Public guest page + photo endpoints. Only the secret token in the path opens a round; nothing is listed. */
