@@ -10,6 +10,8 @@ import { importLut, listLuts, lutForFilter, removeLut } from './lut-store';
 import { allowedCounts, bestSizeFor, canvasSize, countAfterSizeChange, countAllowed, isTemplateSize, sizeInfo, TEMPLATE_SIZES, type TemplateCount, type TemplateSizeId } from '../shared/template-size';
 import { addFontFromBytes, base64ToBytes, bytesToBase64, ensureFonts, fontStack, importFontFiles, refreshFonts, removeFont, useFonts } from './fonts';
 import { TEMPLATE_PRESETS, applyTemplatePreset, isLightBackground } from './template-presets';
+import { categoryOf, copyName, LAYOUT_CATEGORIES, nameFromFile, presetCategory } from '../shared/layout-library';
+import { LayoutLibrary } from './layout-library-ui';
 import { DEFAULT_GREEN_TOLERANCE, GREEN_TOLERANCE_MAX, GREEN_TOLERANCE_MIN, validGreenScreen, type GreenScreenSetting } from './camera/chroma-key';
 
 type Template = {
@@ -38,6 +40,11 @@ type Template = {
   glam?: number;
   /** Green screen: when set, the green backdrop of each guest photo is replaced by this picture at capture time. */
   greenScreen?: GreenScreenSetting;
+  /** Layout library (U5, shared/layout-library.ts): occasion, star, last change and last use. */
+  category?: string;
+  starred?: boolean;
+  updatedAt?: string;
+  usedAt?: string;
   textLayers?: CaptureTextLayer[];
   videoTextLayers?: CaptureTextLayer[];
   imageLayers?: CaptureImageLayer[];
@@ -108,6 +115,7 @@ export async function syncTemplatesMirror(): Promise<boolean> {
 /** The saved templates as the tablet chooser shows them, plus which one is active for guests. */
 const tabletPreviews = new Map<string, string>();
 /** Small JPEG of the real frame with empty photo boxes, for the tablet chooser. Video templates keep the colour card. */
+export const layoutThumbnail = (template: Template) => tabletPreview(template);
 async function tabletPreview(template: Template): Promise<string | undefined> {
   if (template.mediaMode === 'video') return undefined;
   const key = JSON.stringify(template);
@@ -479,7 +487,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
   function saveTemplate(asNew = false) {
     const name = template.name.trim();
     if (!name) { onMessage(th ? 'กรุณาตั้งชื่อเทมเพลต' : 'Enter a name for this template.'); return; }
-    const entry = { ...template, id: asNew || !template.id ? crypto.randomUUID() : template.id, name };
+    const entry = { ...template, id: asNew || !template.id ? crypto.randomUUID() : template.id, name, updatedAt: new Date().toISOString() };
     const next = [...saved.filter(item => item.id !== entry.id), entry];
     if (persist(next)) { setTemplate(entry); onMessage(th ? 'บันทึกเทมเพลตแล้ว' : 'Template saved.'); }
   }
@@ -493,8 +501,35 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
     if (activeTemplateId === id) { try { localStorage.removeItem(ACTIVE_TEMPLATE_KEY); } catch { /* Saved templates remain usable if app storage is unavailable. */ } setActiveTemplateId(''); onUseTemplate?.(null); }
     if (template.id === id) setTemplate(makeTemplate());
   }
+  function toggleStar(item: Template) {
+    persist(saved.map(entry => entry.id === item.id ? { ...entry, starred: !entry.starred } : entry));
+    if (template.id === item.id) setTemplate(current => ({ ...current, starred: !item.starred }));
+  }
+  function duplicateLayout(item: Template) {
+    const entry: Template = { ...item, id: crypto.randomUUID(), name: copyName(item.name, saved.map(other => other.name), th), starred: false, usedAt: undefined, updatedAt: new Date().toISOString() };
+    if (persist([...saved, entry])) { setTemplate(entry); setSelected([]); onMessage(th ? `ทำสำเนาเป็น “${entry.name}” แล้ว` : `Copied as “${entry.name}”.`); }
+  }
+  function addFromPreset(presetId: string) {
+    const preset = TEMPLATE_PRESETS.find(item => item.id === presetId);
+    if (!preset) return;
+    const entry: Template = { ...applyTemplatePreset(makeTemplate(), preset, th ? 'th' : 'en'), id: crypto.randomUUID(), category: presetCategory(preset.id), updatedAt: new Date().toISOString() };
+    if (persist([...saved, entry])) { setTemplate(entry); setSelected([]); onMessage(th ? `เพิ่ม “${entry.name}” ในคลังแล้ว` : `Added “${entry.name}” to the library.`); }
+  }
+  /** One sheet of the layout with empty photo boxes, through the current printer settings, to check paper and cut lines. */
+  async function testPrint(item: Template) {
+    try {
+      const output = document.createElement('canvas');
+      await drawComposition(output, [], item, th);
+      const sheet = printableSheet(output, item, stripTwoUp);
+      const blob = await new Promise<Blob>((resolve, reject) => sheet.toBlob(value => value ? resolve(value) : reject(new Error('Could not create the test sheet.')), 'image/png'));
+      const job = await window.koko.submitPrintImage(new Uint8Array(await blob.arrayBuffer()), { printerName, paper, landscape, copies: 1 });
+      setPrintJobs(current => [job, ...current].slice(0, 8));
+      onMessage(th ? `ส่งพิมพ์ทดสอบ “${item.name}” แล้ว` : `Test print of “${item.name}” sent.`);
+    } catch (error) { onMessage(error instanceof Error ? error.message : (th ? 'พิมพ์ทดสอบไม่สำเร็จ' : 'Test print failed.')); }
+  }
   function useForGuest(item: Template) {
     try {
+      persist(saved.map(entry => entry.id === item.id ? { ...entry, usedAt: new Date().toISOString() } : entry));
       localStorage.setItem(ACTIVE_TEMPLATE_KEY, item.id);
       setActiveTemplateId(item.id);
       onUseTemplate?.(item);
@@ -512,7 +547,8 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
     reader.onerror = () => onMessage(th ? 'อ่านไฟล์โลโก้ไม่ได้' : 'Could not read the logo file.');
     reader.readAsDataURL(file);
   }
-  async function uploadDesign(file?: File) {
+  /** newLayoutName: add the design as a new layout in the library (Add layout > Import) instead of changing the open one. */
+  async function uploadDesign(file?: File, newLayoutName?: string): Promise<boolean | undefined> {
     if (!file) return;
     if (file.type !== 'image/png' || file.size > 8_000_000) {
       onMessage(th ? 'เลือกไฟล์ PNG ที่เจาะช่องใส่รูปให้โปร่งใส ขนาดไม่เกิน 8 MB' : 'Choose a PNG design with transparent photo windows, up to 8 MB.'); return;
@@ -555,9 +591,14 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
           onMessage(th ? 'ไฟล์ดีไซน์ละเอียดเกินไปจนบีบให้ต่ำกว่า 500 KB ไม่ได้ ลองลดรายละเอียดหรือจำนวนสีของภาพ' : 'This design is too detailed to fit in 500 KB. Simplify the artwork or reduce its colours.'); return;
         }
         const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read')); reader.onerror = () => reject(new Error('read')); reader.readAsDataURL(blob as Blob); });
-        setTemplate(current => ({ ...current, count, size: designSize, overlay: dataUrl, slots: openings }));
+        if (newLayoutName) {
+          const entry: Template = { ...makeTemplate(), id: crypto.randomUUID(), name: newLayoutName, count, size: designSize, overlay: dataUrl, slots: openings, title: '', footer: '', showDate: false, category: 'general', updatedAt: new Date().toISOString() };
+          if (!persist([...saved, entry])) return false;
+          setTemplate(entry);
+        } else setTemplate(current => ({ ...current, count, size: designSize, overlay: dataUrl, slots: openings }));
         setSelected([]);
         onMessage(th ? `นำเข้าดีไซน์แล้ว ขนาด ${sizeInfo(designSize).th} พบช่องใส่รูป ${count} ช่อง${reduced ? ' (ลดจำนวนสีเพื่อให้ไฟล์เล็กลง)' : ''} ตรวจตำแหน่งช่องรูปด้านล่างได้` : `Design imported as ${sizeInfo(designSize).en}: ${count} photo window${count === 1 ? '' : 's'} found${reduced ? ' (colours reduced to fit the size limit)' : ''}. You can fine-tune the openings below.`);
+        return true;
       } finally { bitmap.close(); }
     } catch { onMessage(th ? 'ไฟล์ PNG นี้เปิดไม่ได้' : 'This PNG could not be opened.'); }
   }
@@ -664,8 +705,10 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
     <p className="lead">{th ? 'เลือกภาพจากคลัง จัดวาง และส่งออกเป็นภาพ PNG ได้ทันที' : 'Choose photos from your library, arrange them, and export a finished PNG.'}{printEnabled ? (th ? ' หรือเปิดกล่องพิมพ์ของระบบ' : ' or open your system print dialog.') : ''}</p>
     <div className="template-studio">
       <aside className="template-library">
-    <section className="saved-template-list"><h2>{th ? 'เทมเพลตที่บันทึกไว้' : 'Saved templates'}</h2><div className="template-archive-actions"><button type="button" className="camera-secondary" onClick={exportTemplates} disabled={!saved.length}>{th ? 'ส่งออกเทมเพลต' : 'Export templates'}</button><button type="button" className="camera-secondary" onClick={() => archiveInputRef.current?.click()}>{th ? 'นำเข้าเทมเพลต' : 'Import templates'}</button><input ref={archiveInputRef} type="file" accept="application/json,.json" hidden onChange={event => { void importTemplates(event.target.files?.[0]); event.currentTarget.value = ''; }} /></div>{saved.length ? saved.map(item => <div className="saved-template-row" key={item.id}><button onClick={() => loadTemplate(item.id)}>{item.name} <small>{item.count} {th ? 'ภาพ' : 'photos'}</small></button><button className="text-link" onClick={() => useForGuest(item)}>{activeTemplateId === item.id ? (th ? 'ใช้แล้ว' : 'In use') : (th ? 'ใช้กับแขก' : 'Use for guests')}</button><button className="saved-template-delete" onClick={() => removeTemplate(item.id)} aria-label={`${th ? 'ลบเทมเพลต' : 'Delete template'} ${item.name}`}>×</button></div>) : <p>{th ? 'ยังไม่มีเทมเพลตที่บันทึกไว้' : 'No saved templates yet.'}</p>}</section>
-        <fieldset className="template-presets"><legend>{th ? 'เริ่มจากแบบสำเร็จรูป' : 'Start from a preset'}</legend><div className="template-preset-grid">{TEMPLATE_PRESETS.map(preset => <button type="button" key={preset.id} onClick={() => setTemplate(current => applyTemplatePreset(current, preset, th ? 'th' : 'en'))}><strong>{preset.name[th ? 'th' : 'en']}</strong><small>{preset.count} {th ? 'ภาพ' : preset.count === 1 ? 'photo' : 'photos'}</small></button>)}</div><small className="muted">{th ? 'ปรับข้อความ สี โลโก้ และกรอบต่อได้ทุกส่วน' : 'You can still edit the text, colours, logo and frame afterwards.'}</small></fieldset>
+        <LayoutLibrary th={th} items={saved} editingId={template.id} activeId={activeTemplateId} printEnabled={printEnabled}
+          onEdit={item => loadTemplate(item.id)} onUse={useForGuest} onStar={toggleStar} onDuplicate={duplicateLayout} onTestPrint={item => void testPrint(item)}
+          onDelete={item => { if (window.confirm(th ? `ลบเลย์เอาต์ “${item.name}” ใช่ไหม` : `Delete “${item.name}”?`)) removeTemplate(item.id); }}
+          onAddPreset={addFromPreset} onImportPng={file => uploadDesign(file, nameFromFile(file.name, th ? 'กรอบใหม่' : 'New frame'))} onImportArchive={file => void importTemplates(file)} onExport={() => void exportTemplates()} />
         <FontLibrary th={th} onMessage={onMessage} />
       </aside>
       <section className="template-workspace">
@@ -697,6 +740,7 @@ export function TemplatesPage({ photos, th, onMessage, printEnabled = false, onU
         <div className="template-panel" role="tabpanel">
         {shownPanel === 'basic' && <>
         <label className="template-field">{th ? 'ชื่อเทมเพลต' : 'Template name'}<input value={template.name} maxLength={60} onChange={event => update('name', event.target.value)} placeholder={th ? 'เช่น งานวันเกิด' : 'e.g. Birthday'} /></label>
+        <label className="template-field">{th ? 'หมวดในคลัง' : 'Library category'}<select value={categoryOf(template)} onChange={event => setTemplate(current => ({ ...current, category: event.target.value }))}>{LAYOUT_CATEGORIES.map(item => <option key={item.id} value={item.id}>{th ? item.th : item.en}</option>)}</select></label>
         <div className="template-field"><span>{th ? 'ชนิดสื่อในโหมดแขก' : 'Guest captures'}</span><div className="template-options" role="group" aria-label={th ? 'ชนิดสื่อในโหมดแขก' : 'Guest captures'}>{(['photo', 'video'] as const).map(mode => <button type="button" key={mode} className={(template.mediaMode ?? 'photo') === mode ? 'selected' : ''} aria-pressed={(template.mediaMode ?? 'photo') === mode} onClick={() => setTemplate(current => ({ ...current, mediaMode: mode === 'video' ? 'video' : undefined }))}>{mode === 'photo' ? (th ? 'ภาพถ่าย' : 'Photos') : (th ? 'วิดีโอ' : 'Video clip')}</button>)}</div></div>
         {template.mediaMode === 'video' && <div className="template-field"><span>{th ? 'รูปแบบคลิป' : 'Clip format'}</span><div className="template-options" role="group" aria-label={th ? 'รูปแบบคลิป' : 'Clip format'}>{([[undefined, th ? 'วิดีโอ' : 'Video'], ['boomerang', 'Boomerang'], ['gif', 'GIF']] as const).map(([format, label]) => <button type="button" key={label} className={template.videoFormat === format ? 'selected' : ''} aria-pressed={template.videoFormat === format} onClick={() => setTemplate(current => ({ ...current, videoFormat: format }))}>{label}</button>)}</div>{template.videoFormat && <small className="muted">{template.videoFormat === 'boomerang' ? (th ? 'ถ่ายสั้น ๆ แล้วเล่นไปข้างหน้าและย้อนกลับวนซ้ำ เป็นไฟล์ GIF ส่งต่อได้ทุกแอป (ไม่มีเสียง)' : 'A short burst played forward then back in a loop, saved as a GIF that works in every app (no sound).') : (th ? 'ถ่ายคลิปสั้น 3 วินาทีเป็นไฟล์ GIF วนซ้ำ ส่งต่อได้ทุกแอป (ไม่มีเสียง)' : 'A 3 second clip saved as a looping GIF that works in every app (no sound).')}</small>}</div>}
         {template.mediaMode === 'video' && !template.videoFormat && <div className="template-field"><span>{th ? 'ความยาวคลิปของแขก' : 'Guest clip length'}</span><div className="template-options" role="group" aria-label={th ? 'ความยาวคลิปของแขก' : 'Guest clip length'}>{[5, 10, 15, 20].map(value => <button type="button" key={value} className={(template.videoSeconds ?? 10) === value ? 'selected' : ''} aria-pressed={(template.videoSeconds ?? 10) === value} onClick={() => setTemplate(current => ({ ...current, videoSeconds: value === 10 ? undefined : value }))}>{value}s</button>)}</div></div>}

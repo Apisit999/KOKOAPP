@@ -106,7 +106,7 @@ export const EVENT_THEMES = [
 ] as const;
 
 /** A tiny drawing of a print layout: the sheet in the preset's colours with the photo boxes in place. */
-function LayoutMini({ preset }: { preset: TemplatePreset }) {
+export function LayoutMini({ preset }: { preset: TemplatePreset }) {
   const { width, height } = canvasSize(preset.size, preset.count);
   const flow = sizeInfo(preset.size).flow;
   // Fit inside 120 x 104 so landscape layouts stay within the narrowest card.

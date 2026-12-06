@@ -8,7 +8,7 @@ const ALLOWED = new Set(['QR', 'PIN', 'USB', 'LAN', 'Wi-Fi', 'WiFi', 'PNG', 'JPE
   'Keepsake', 'Studio', 'Box', 'KOKO', 'MEMORY', 'Windows', 'Mac', 'macOS', 'Canon', 'Nikon', 'Sony', 'EOS', 'Webcam', 'Utility', 'digiCamControl', 'Cloudflare',
   'Tunnel', 'Android', 'iPhone', 'iPad', 'Google', 'Epson', 'DNP', 'Facebook', 'Instagram', 'TikTok', 'Boomerang', 'HDMI', 'FTP', 'COM', 'ESC', 'POS', 'Esc',
   'Enter', 'Ctrl', 'Shift', 'Alt', 'Tab', 'Space', 'ID', 'URL', 'IP', 'AI', 'SD', 'RAW', 'LUT', 'Glam', 'mm', 'px', 'fps', 'MB', 'GB', 'KB', 'Free', 'Pro', 'Booth',
-  'th-TH', 'woff', 'woff2', 'ttf', 'otf', 'WAV', 'OGG', 'MP3', 'SHA-', 'cube', 'Photoshop', 'Lightroom', 'Canva', 'Premiere', 'Homebrew', 'brew', 'install',
+  'th-TH', 'json', 'png', 'woff', 'woff2', 'ttf', 'otf', 'WAV', 'OGG', 'MP3', 'SHA-', 'cube', 'Photoshop', 'Lightroom', 'Canva', 'Premiere', 'Homebrew', 'brew', 'install',
   'gphoto', 'gphoto2', 'Terminal', 'Fujifilm', 'gmail', 'com', 'kokomemory', 'Firewall', 'DSLR', 'DaVinci', 'Page', 'Down', 'recovery-quarantine',
   // labels inside other programs that the text tells the owner to click (digiCamControl, macOS, printer buttons)
   'Settings', 'Webserver', 'Use', 'web', 'server', 'Image', 'Capture', 'Photos', 'Passive', 'Feed']);

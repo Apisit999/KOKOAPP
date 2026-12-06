@@ -965,3 +965,43 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .guest-welcome-layer .gs-welcome-body .gs-start.gs-start { min-height:clamp(64px, 13cqmin, 150px); font-size:clamp(20px, 4cqmin, 56px) }
 .guest-welcome-layer .gs-welcome-body .gs-secondary.gs-secondary, .guest-welcome-layer .gs-secondary.gs-secondary { min-height:64px; font-size:clamp(18px, 2.6cqmin, 28px) }
 .guest-frame-step .guest-frame-picker-row button.gs-pick, .guest-frame-step.guest-frame-step .guest-frame-picker-row button { font-size:clamp(16px, 2.6cqmin, 28px) }
+
+/* U5 layout library */
+.layout-library { display:grid; gap:10px }
+.layout-library-head { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.layout-library-head h2 { margin:0; font-size:var(--fs-lg) }
+.layout-library-head .primary { min-height:40px; padding:0 14px; font-size:var(--fs-sm) }
+.layout-search { min-height:38px }
+.layout-chips { display:flex; flex-wrap:wrap; gap:6px }
+.layout-chips button { min-height:32px; padding:0 10px; border:1px solid var(--border); border-radius:999px; background:none; color:var(--text-soft); font-size:12px; cursor:pointer }
+.layout-chips button small { color:var(--text-dim) }
+.layout-chips button.selected { border-color:var(--gold); background:var(--gold-sheen); color:var(--text); font-weight:600 }
+.layout-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(108px, 1fr)); gap:8px }
+.layout-card { position:relative; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; border:1px solid var(--border); border-radius:10px; background:var(--panel); text-align:left }
+.layout-card.editing { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold-halo) }
+.layout-card-thumb { display:grid; place-items:center; height:124px; padding:8px; border:0; background:var(--raised); cursor:pointer }
+.layout-card-thumb img { max-width:100%; max-height:108px; box-shadow:0 1px 4px rgba(0,0,0,.2) }
+.layout-card-blank { width:56px; height:120px; border:2px solid; border-radius:2px }
+.layout-card-video { padding:6px 10px; border-radius:6px; background:#1c1a17; color:#fff; font-size:12px; font-weight:700 }
+.layout-star { position:absolute; top:6px; right:6px; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.9); color:#8a6420; font-size:18px; line-height:1; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.2) }
+.layout-star.on { color:#c88a12 }
+.layout-card-body { display:grid; gap:2px; padding:8px 10px 0 }
+.layout-card-body strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px }
+.layout-card-body small { color:var(--text-dim); font-size:11px }
+.layout-badge { justify-self:start; margin-top:2px; padding:1px 7px; border-radius:999px; background:#e3f1e6; color:#22603a; font-size:11px; font-weight:600 }
+.layout-badge.editing { background:var(--gold-highlight); color:#5e4416 }
+.layout-card-actions { display:flex; flex-wrap:wrap; gap:2px 10px; padding:6px 10px 10px; font-size:12px }
+.layout-card-actions .text-link { font-size:12px }
+.layout-card-actions .danger { color:#a3341f }
+.layout-card-pick { cursor:pointer; padding:0 0 10px }
+.layout-empty { margin:4px 0; color:var(--text-dim); font-size:var(--fs-sm) }
+.layout-export { justify-self:start; font-size:12px }
+.add-layout { width:min(860px, calc(100vw - 40px)) }
+.add-layout .wizard-head { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between }
+.add-layout .wizard-body { display:grid; gap:14px; max-height:min(62vh, 560px); overflow:auto }
+.import-options { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px }
+.import-option { display:grid; gap:6px; padding:18px; border:1px dashed var(--gold); border-radius:12px; background:var(--gold-sheen); color:var(--text); text-align:left; cursor:pointer }
+.import-option strong { font-size:var(--fs-md) }
+.import-option span { color:var(--text-soft); font-size:13px; line-height:1.5 }
+.add-layout .segmented-control { display:inline-flex; flex-wrap:nowrap }
+.add-layout .segmented-control button { white-space:nowrap }
