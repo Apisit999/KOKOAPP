@@ -1005,3 +1005,14 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .import-option span { color:var(--text-soft); font-size:13px; line-height:1.5 }
 .add-layout .segmented-control { display:inline-flex; flex-wrap:nowrap }
 .add-layout .segmented-control button { white-space:nowrap }
+
+/* U6: results grouped by event, machine settings sections */
+.session-event-chips { margin:6px 0 14px }
+.session-group-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin:18px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--border) }
+.session-group-head:first-child { margin-top:0 }
+.session-group-head h2 { margin:0; font-size:var(--fs-xl) }
+.session-group-head span { color:var(--text-dim); font-size:var(--fs-sm) }
+.machine-settings .event-tab-body > .settings, .machine-settings .event-tab-body > .storage-settings, .machine-settings .event-tab-body > .settings-shortcuts { max-width:none; margin-top:0 }
+.machine-printer-list { display:grid; gap:6px; margin:10px 0; padding:0; list-style:none }
+.machine-printer-list li { display:grid; gap:2px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--raised) }
+.machine-printer-list small { color:var(--text-dim) }

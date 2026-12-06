@@ -31,7 +31,7 @@ const GUEST_ROWS: Row[] = [
   { keys: ['Esc'], th: 'ยกเลิกการถ่ายที่กำลังนับ / ออกจากโหมดแขกทันที (ไม่ต้องใส่ PIN)', en: 'Cancel the countdown / leave guest mode at once (no PIN)' },
 ];
 const OPERATOR_ROWS: Row[] = [
-  { keys: ['Ctrl + 1 … 6'], th: 'ไปหน้า งานปัจจุบัน, อีเวนต์ทั้งหมด, ถ่ายโดยช่างภาพ, ทดสอบกล้อง, ผลงาน, ตั้งค่าเครื่อง', en: 'Go to This event, All events, Photographer mode, Camera test, Results, This computer' },
+  { keys: ['Ctrl + 1 … 6'], th: 'ไปหน้า งานที่เปิดอยู่, งานของฉัน, ถ่ายโดยช่างภาพ, ทดสอบกล้อง, ผลงาน, ตั้งค่าเครื่อง', en: 'Go to Open event, My events, Photographer mode, Camera test, Results, This computer' },
   { keys: ['Ctrl + G'], th: 'เริ่มโหมดแขก', en: 'Start guest mode' },
   { keys: ['F11'], th: 'เต็มจอ / ออกจากเต็มจอ (หน้าพนักงาน)', en: 'Toggle full screen (operator screens)' },
   { keys: ['?', 'F1'], th: 'เปิดหน้ารวมคีย์ลัดนี้', en: 'Open this shortcut list' },

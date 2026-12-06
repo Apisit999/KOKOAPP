@@ -165,3 +165,11 @@
 .wizard-foot .go { background: #b8862f; border: 1px solid #b8862f; color: #fff }
 .wizard-foot .go:disabled { background: #d9cdb6; border-color: #d9cdb6; cursor: default }
 .wizard-error { color: #b23b2c; font-size: 15px; margin: 8px 0 0 }
+
+/* U6 tidy-up: leftovers of the dark look on the operator screens */
+.app:not(.contrast) .shell .setting-row > span { color: var(--text) }
+.app:not(.contrast) .shell .photo-cloud-share { background: var(--raised); border-color: var(--border); color: var(--text) }
+.app:not(.contrast) .shell .photo-cloud-share span { color: var(--secondary) }
+.app:not(.contrast) .shell .photo-cloud-share button { background: var(--panel); border-color: var(--border); color: var(--gold) }
+.app:not(.contrast) .shell .photo-cloud-share button.danger-action, .app:not(.contrast) .shell .photo-cloud-share .danger-action { color: #a3341f; border-color: #e7c3bb }
+.app:not(.contrast) .shell .capture-session-photos img { background: #ece6db }
