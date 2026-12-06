@@ -74,7 +74,7 @@ export function createTemplateFromPreset(presetId: string, language: 'th' | 'en'
   return entry;
 }
 export const QUICK_PRESETS = TEMPLATE_PRESETS.slice(0, 6).map(preset => ({ id: preset.id, name: preset.name, count: preset.count }));
-function loadTemplates(): Template[] {
+export function loadTemplates(): Template[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(TEMPLATE_KEY) ?? '[]');
     if (!Array.isArray(value)) return [];

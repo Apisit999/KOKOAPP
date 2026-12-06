@@ -21,7 +21,7 @@ import { installTouchGuards, NumberPad, setGuestFacing, touchActive, TouchSettin
 
 installTouchGuards();
 void loadLuts().catch(() => undefined);
-import { loadGuestTemplate, syncTemplatesMirror, publishTabletFrames, chooseGuestTemplateById, GuestFramePicker, guestPickFrameEnabled, type GuestTemplate } from './templates';
+import { loadGuestTemplate, syncTemplatesMirror, publishTabletFrames, chooseGuestTemplateById, GuestFramePicker, guestPickFrameEnabled, loadTemplates, type GuestTemplate } from './templates';
 import { MyEventsPage } from './events';
 import { cameraManager, PhotoThumb } from './ui-common';
 import { CaptureSessionsPage } from './sessions';
@@ -36,7 +36,7 @@ import { DecorateSettingsSection } from './guest-decorate';
 import { GuestbookRecorder, GuestbookSettingsSection, loadGuestbook } from './guestbook';
 import { PrintLimitsSettings, GuestGallerySettings, PhoneCameraSettings, FtpReceiverSettings, TabletFrameSettings, AutoModeSettings, CameraUsbSettings, CameraFolderWatchSettings, KokoMemorySettings, ReportProblem, GuestExitPinSettings, GuestFramePickSettings, GuestExtraShotsSettings } from './settings-sections';
 import { ReceiptSettingsBlock } from './receipt';
-import { GuestScreenEditor, guestScreenVars, useGuestScreen } from './guest-screen-ui';
+import { GuestScreenEditor, GuestWelcome, guestScreenVars, useGuestScreen } from './guest-screen-ui';
 import { screenText } from '../shared/guest-screen';
 import { EventWorkspace, EventCountdownSetting, type EventTab, type StatusLight } from './event-workspace';
 import { applyEventProfile } from '../shared/event-profile';
@@ -83,6 +83,18 @@ function App() {
   const [guestRoundBusy, setGuestRoundBusy] = useState(false);
   const [guestbookOpen, setGuestbookOpen] = useState(false);
   const guestScreen = useGuestScreen();
+  const [guestStep, setGuestStep] = useState<'welcome' | 'frame' | 'camera'>('welcome');
+  const guestStepNow = guestScreen.welcome.enabled ? guestStep : 'camera';
+  const guestStepRef = useRef(guestStepNow); guestStepRef.current = guestStepNow;
+  const roundWasBusy = useRef(false);
+  // A round ended (finished or cancelled): the next guest starts at the welcome screen.
+  useEffect(() => { if (guestRoundBusy) roundWasBusy.current = true; else if (roundWasBusy.current) { roundWasBusy.current = false; setGuestStep('welcome'); } }, [guestRoundBusy]);
+  // Nobody started a round on the camera screen for a minute: go back to the welcome screen.
+  useEffect(() => {
+    if (mode !== 'guest' || guestStepNow !== 'camera' || guestRoundBusy || !guestScreen.welcome.enabled) return;
+    const timer = window.setTimeout(() => setGuestStep('welcome'), 60000);
+    return () => window.clearTimeout(timer);
+  }, [mode, guestStepNow, guestRoundBusy, guestScreen.welcome.enabled]);
   const remote = useRemotePause({ guestMode: mode === 'guest', roundBusy: guestRoundBusy || guestbookOpen, eventId: eventData.activeEventId, eventName: eventData.events.find(item => item.id === eventData.activeEventId)?.name ?? '', cameraReady: cameraState === 'ready' });
   // Keep the on-disk copy of the templates in step (and restore it if this window's storage was wiped).
   useEffect(() => { void syncTemplatesMirror().then(restored => { if (restored) window.location.reload(); }); }, []);
@@ -255,6 +267,12 @@ function App() {
       // Retake keys only in guest mode: on the operator screen a stray Backspace/R must not throw away a round.
       const retake = mode === 'guest' && (RETAKE_KEYS as readonly string[]).includes(event.code);
       if (!capture && !retake) return;
+      // A capture key on the welcome or frame screen moves the guest on instead of shooting straight away.
+      if (mode === 'guest' && capture && guestStepRef.current !== 'camera') {
+        const next = document.querySelector<HTMLButtonElement>(guestStepRef.current === 'welcome' ? '.guest-welcome-layer .gs-start' : '.guest-frame-step .guest-frame-picker-row button.on, .guest-frame-step .guest-frame-picker-row button');
+        if (next) { event.preventDefault(); lastKeyAt.current = Date.now(); next.click(); }
+        return;
+      }
       // A held button or a bouncing switch repeats the key: one press = one action.
       if (event.repeat || Date.now() - lastKeyAt.current < 700) { event.preventDefault(); return; }
       // Focused buttons would also react to Space/Enter themselves; take over so the key does exactly one thing.
@@ -449,8 +467,26 @@ function App() {
     try { await window.koko.setGuestModeActive(true); }
     catch { setMessage(th ? 'เปิดโหมดแขกไม่สำเร็จ' : 'Could not enter Guest mode.'); return; }
     setPage('studio');
+    setGuestStep('welcome');
     setMode('guest');
     await window.koko.setFullscreen(true);
+  }
+  // Guest flow (UI plan U4): welcome -> frame (when guests may pick one) -> camera, and back to welcome after each round.
+  function startGuestRound() {
+    if (guestPickFrameEnabled() && loadTemplates().length > 1) setGuestStep('frame'); else beginGuestCamera();
+  }
+  function beginGuestCamera() {
+    setGuestStep('camera');
+    if (!guestScreen.capture.autoStart) return;
+    // The camera may still be connecting: press the shutter as soon as it can be pressed (give up after 15 s).
+    const started = Date.now();
+    const press = () => {
+      if (guestStepRef.current !== 'camera') return;
+      const disc = document.querySelector<HTMLButtonElement>('.guest-camera-panel .capture-disc');
+      if (disc && !disc.disabled) { disc.click(); return; }
+      if (Date.now() - started < 15000) window.setTimeout(press, 250);
+    };
+    window.setTimeout(press, 300);
   }
   async function handleVideoSaved(_video: SavedVideo) {
     setMessage(th ? 'บันทึกวิดีโอลงเครื่องแล้ว' : 'Video saved to this computer');
@@ -561,7 +597,7 @@ function App() {
         </> : page === 'sessions' ? <CaptureSessionsPage sessions={captureSessions} th={th} onOpenPhoto={photo => setActivePhoto(photo)} onLoadMore={() => void loadMoreSessions()} hasMore={sessionsHasMore} loadingMore={sessionsLoadingMore} onRoundsChanged={() => void window.koko.listCaptureSessions(100, 0).then(items => { setCaptureSessions(items); setSessionsHasMore(items.length === 100); }).catch(() => undefined)} /> : page === 'events' || page === 'event' ? <MyEventsPage events={eventData.events} activeEventId={eventData.activeEventId} onRefresh={refreshEventData} onMessage={setMessage} th={th} onOpen={id => void openEvent(id)} onTemplateChosen={template => { setGuestTemplate(template); publishTabletFrames(); }} /> : null}
         </main>{activePhoto && <div className="photo-modal-backdrop" role="presentation" onClick={closePhotoPreview}><section className="photo-modal" role="dialog" aria-modal="true" aria-label={th ? 'ตัวอย่างภาพ' : 'Photo preview'} onClick={event => event.stopPropagation()}><button ref={modalCloseButton} className="modal-close" onClick={closePhotoPreview} aria-label={th ? 'ปิด' : 'Close'}>×</button>{previewError ? <div className="modal-error" role="alert">{previewError}</div> : previewUrl ? <img src={previewUrl} alt={th ? 'ภาพที่บันทึกไว้' : 'Saved photo'} /> : <div className="modal-loading">{th ? 'กำลังเปิดภาพ…' : 'Opening photo…'}</div>}<div className="modal-caption"><span>{activePhoto.width} × {activePhoto.height} · {new Date(activePhoto.savedAt).toLocaleString(th ? 'th-TH' : 'en-US')}</span><div className="modal-actions"><button className="camera-secondary" onClick={() => { setEditingPhoto(activePhoto); setActivePhoto(null); }}>{th ? 'แต่งรูป' : 'Edit'}</button><button className="camera-secondary" onClick={() => { setActivePhoto(null); go('studio'); }}>{th ? 'ถ่ายใหม่' : 'Retake'}</button><button className="camera-secondary delete-button" onClick={() => void deletePhoto(activePhoto)} disabled={deletingId === activePhoto.id}>{deletingId === activePhoto.id ? (th ? 'กำลังย้าย…' : 'Moving…') : (th ? 'ลบภาพ' : 'Delete')}</button><button className="primary" onClick={() => void exportPhoto(activePhoto)} disabled={deletingId === activePhoto.id || exportingId === activePhoto.id}>{exportingId === activePhoto.id ? (th ? 'กำลังส่งออก…' : 'Exporting…') : (th ? 'ส่งออกภาพ' : 'Export photo')} ↓</button></div></div></section></div>}{editingPhoto && <PhotoEditor th={th} photo={editingPhoto} onClose={() => setEditingPhoto(null)} onSaved={(saved, text) => { setEditingPhoto(null); void handleCaptureSaved(saved); setMessage(text); }} />}<footer><span><i className="footer-indicator" />{th ? 'ทำงานในเครื่อง' : 'Running locally'}</span><span>{th ? `กล้อง: ${statusLabel[cameraState]} · v${status?.version ?? '…'}` : `Camera: ${statusLabel[cameraState]} · v${status?.version ?? '…'}`}</span></footer>
       </div>
-    </div> : <main className={`guest guest-capture guest-themed ${guestScreen.style.showBrand ? '' : 'no-brand'} ${guestScreen.welcome.message ? 'has-message' : ''}`}>{exitPromptOpen ? null : <AttractOverlay busy={guestRoundBusy || guestbookOpen} />}{guestbookOpen && !exitPromptOpen && <GuestbookRecorder th={th} eventId={eventData.activeEventId} onClose={() => setGuestbookOpen(false)} />}{!exitPromptOpen && remote.showOverlay && <RemotePauseOverlay th={th} onStaff={requestGuestExit} />}<header className="guest-toolbar"><div className="guest-brand-lockup"><img src="./koko-studio-mark.png" alt="" /><span><span className="brand-wordmark" lang="en">Keepsake</span><span className="brand-subtitle">STUDIO · BY KOKO MEMORY</span></span></div><button className="camera-secondary" onClick={requestGuestExit}>{th ? 'กลับไปหน้าควบคุม' : 'Back to controls'}</button></header><div className="guest-heading"><h1>{guestWords.title}</h1><p className="guest-invite">{guestWords.message}</p></div>{loadGuestbook().enabled && <button type="button" className="guestbook-open" disabled={guestRoundBusy} onClick={() => setGuestbookOpen(true)}>{th ? "🎥 ฝากคำอวยพรถึงเจ้าภาพ" : "🎥 Leave a video message"}</button>}{guestPickFrameEnabled() && <GuestFramePicker th={th} activeId={guestTemplate?.id ?? null} locked={guestRoundBusy} onChoose={setGuestTemplate} />}<CameraPanel th={th} guestMode guestTemplate={guestTemplate} onBusyChange={setGuestRoundBusy} guestDisplayActive={guestDisplayActive} availableGuestDisplays={availableGuestDisplays} selectedGuestDisplayId={selectedGuestDisplayId} onSelectGuestDisplay={setSelectedGuestDisplayId} onOpenGuestDisplay={() => void openGuestDisplay()} onStatus={setCameraState} onCapture={photo => void handleCaptureSaved(photo)} onVideoCapture={video => void handleVideoSaved(video)} storageReady={Boolean(photoStorage?.configured)} storageName={photoStorage?.directoryName} activeEventId={eventData.activeEventId} activeEventName={eventData.events.find(item => item.id === eventData.activeEventId)?.name ?? null} activeReceiptMessage={eventData.events.find(item => item.id === eventData.activeEventId)?.receiptMessage ?? null} photos={photos} onOpenPhoto={photo => setActivePhoto(photo)} onDeletePhoto={photo => void deletePhoto(photo)} onExportPhoto={photo => void exportPhoto(photo)} onOpenStorage={() => void openPhotoStorageFolder()} onOpenGallery={requestGuestExit} onOpenSettings={requestGuestExit} /></main>}
+    </div> : <main className={`guest guest-capture guest-themed ${guestScreen.style.showBrand ? '' : 'no-brand'} ${guestScreen.welcome.message ? 'has-message' : ''}`}>{exitPromptOpen ? null : <AttractOverlay busy={guestRoundBusy || guestbookOpen} />}{guestbookOpen && !exitPromptOpen && <GuestbookRecorder th={th} eventId={eventData.activeEventId} onClose={() => setGuestbookOpen(false)} />}{!exitPromptOpen && remote.showOverlay && <RemotePauseOverlay th={th} onStaff={requestGuestExit} />}<header className="guest-toolbar"><div className="guest-brand-lockup"><img src="./koko-studio-mark.png" alt="" /><span><span className="brand-wordmark" lang="en">Keepsake</span><span className="brand-subtitle">STUDIO · BY KOKO MEMORY</span></span></div><button className="camera-secondary" onClick={requestGuestExit}>{th ? 'กลับไปหน้าควบคุม' : 'Back to controls'}</button></header><div className="guest-heading"><h1>{guestWords.title}</h1><p className="guest-invite">{guestWords.message}</p></div>{guestStepNow === 'welcome' && !exitPromptOpen && <div className="guest-welcome-layer"><GuestWelcome th={th} settings={guestScreen} eventName={eventData.events.find(item => item.id === eventData.activeEventId)?.name ?? ''} photoCount={guestTemplate?.count ?? 1} onStart={startGuestRound} onExit={requestGuestExit} extra={loadGuestbook().enabled && <button type="button" className="gs-secondary" onClick={() => setGuestbookOpen(true)}>{th ? "🎥 ฝากคำอวยพรถึงเจ้าภาพ" : "🎥 Leave a video message"}</button>} /></div>}{guestStepNow === 'frame' && !exitPromptOpen && <div className="guest-welcome-layer guest-frame-step"><h1 className="gs-title">{th ? 'เลือกกรอบรูปที่ชอบ' : 'Choose your frame'}</h1><GuestFramePicker th={th} activeId={guestTemplate?.id ?? null} locked={false} onChoose={template => { setGuestTemplate(template); beginGuestCamera(); }} /><button type="button" className="gs-secondary" onClick={() => setGuestStep('welcome')}>{th ? '← ย้อนกลับ' : '← Back'}</button></div>}{!guestScreen.welcome.enabled && loadGuestbook().enabled && <button type="button" className="guestbook-open" disabled={guestRoundBusy} onClick={() => setGuestbookOpen(true)}>{th ? "🎥 ฝากคำอวยพรถึงเจ้าภาพ" : "🎥 Leave a video message"}</button>}{!guestScreen.welcome.enabled && guestPickFrameEnabled() && <GuestFramePicker th={th} activeId={guestTemplate?.id ?? null} locked={guestRoundBusy} onChoose={setGuestTemplate} />}<CameraPanel th={th} guestMode guestTemplate={guestTemplate} onBusyChange={setGuestRoundBusy} guestDisplayActive={guestDisplayActive} availableGuestDisplays={availableGuestDisplays} selectedGuestDisplayId={selectedGuestDisplayId} onSelectGuestDisplay={setSelectedGuestDisplayId} onOpenGuestDisplay={() => void openGuestDisplay()} onStatus={setCameraState} onCapture={photo => void handleCaptureSaved(photo)} onVideoCapture={video => void handleVideoSaved(video)} storageReady={Boolean(photoStorage?.configured)} storageName={photoStorage?.directoryName} activeEventId={eventData.activeEventId} activeEventName={eventData.events.find(item => item.id === eventData.activeEventId)?.name ?? null} activeReceiptMessage={eventData.events.find(item => item.id === eventData.activeEventId)?.receiptMessage ?? null} photos={photos} onOpenPhoto={photo => setActivePhoto(photo)} onDeletePhoto={photo => void deletePhoto(photo)} onExportPhoto={photo => void exportPhoto(photo)} onOpenStorage={() => void openPhotoStorageFolder()} onOpenGallery={requestGuestExit} onOpenSettings={requestGuestExit} /></main>}
     {shortcutsOpen && <ShortcutDialog th={th} onClose={() => setShortcutsOpen(false)} />}
     {mode === 'guest' && exitPromptOpen && <div className="photo-modal-backdrop guest-exit-backdrop" role="presentation" onClick={() => { if (!verifyingExitPin) { setExitPromptOpen(false); setExitPinInput(''); setExitPinError(''); } }}><section className="photo-modal guest-exit-dialog" role="dialog" aria-modal="true" aria-labelledby="guest-exit-title" onClick={event => event.stopPropagation()}><div className="guest-exit-copy"><p className="eyebrow">KEEPSAKE / OPERATOR ACCESS</p><h2 id="guest-exit-title">{th ? 'กลับไปหน้าควบคุม' : 'Return to operator controls'}</h2><p>{th ? 'ใส่ PIN ผู้ดูแลเพื่อออกจากโหมดแขก' : 'Enter the operator PIN to leave Guest mode.'}</p><form onSubmit={event => { event.preventDefault(); void confirmGuestExit(); }}><label>{th ? 'PIN ผู้ดูแล' : 'Operator PIN'}<input ref={exitPinInputRef} type="password" inputMode="numeric" autoComplete="current-password" maxLength={12} value={exitPinInput} onChange={event => { setExitPinInput(event.target.value.replace(/\D/g, '')); setExitPinError(''); }} /></label>{touchActive() && <NumberPad th={th} value={exitPinInput} onChange={next => { setExitPinInput(next); setExitPinError(''); }} onSubmit={() => void confirmGuestExit()} />}{exitPinError && <p className="guest-exit-error" role="alert">{exitPinError}</p>}<div className="guest-pin-actions"><button className="camera-secondary" type="button" disabled={verifyingExitPin} onClick={() => { setExitPromptOpen(false); setExitPinInput(''); setExitPinError(''); }}>{th ? 'อยู่หน้าถ่ายภาพ' : 'Stay in Photobooth'}</button><button className="primary" type="submit" disabled={verifyingExitPin || exitPinInput.length < 4}>{verifyingExitPin ? (th ? 'กำลังตรวจสอบ…' : 'Checking…') : (th ? 'ยืนยัน PIN' : 'Verify PIN')}</button></div></form></div></section></div>}
     {((message && mode !== 'guest') || status?.lastError) && <div className="notice" role="status">{(mode !== 'guest' && message) || status?.lastError}</div>}

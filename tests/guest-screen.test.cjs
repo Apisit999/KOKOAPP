@@ -22,10 +22,11 @@ test('guest screen: texts are one line and capped', () => {
 
 test('guest screen: share buttons keep their order, never repeat, and Done is always shown', () => {
   const value = normalizeGuestScreen({ share: { buttons: [{ id: 'done', visible: false, label: 'Get photos' }, { id: 'retake', visible: false }, { id: 'retake' }, { id: 'print' }] } });
-  assert.deepEqual(value.share.buttons.map(button => button.id), ['done', 'retake', 'view']);
-  assert.equal(value.share.buttons[0].visible, true);
-  assert.equal(value.share.buttons[0].label, 'Get photos');
-  assert.equal(value.share.buttons[1].visible, false);
+  assert.deepEqual(value.share.buttons.map(button => button.id), ['view', 'decorate', 'done', 'retake'], 'missing buttons are added just before Done');
+  const byId = id => value.share.buttons.find(button => button.id === id);
+  assert.equal(byId('done').visible, true);
+  assert.equal(byId('done').label, 'Get photos');
+  assert.equal(byId('retake').visible, false);
 });
 
 test('guest screen: empty words fall back to the built-in ones', () => {
@@ -75,4 +76,35 @@ test('guest screen: with Retake hidden the hint only mentions Done', () => {
   const words = screenText(normalizeGuestScreen({ share: { buttons: [{ id: 'retake', visible: false }] } }), true, { eventName: null, photoCount: 1 });
   assert.doesNotMatch(words.shareMessage, /ถ่ายใหม่/);
   assert.match(words.shareMessage, /เสร็จแล้ว/);
+});
+
+test('U4: welcome screen and automatic countdown are on by default; old settings get them too', () => {
+  const old = normalizeGuestScreen({ welcome: { title: 'x' }, capture: { hint: 'y' }, share: { buttons: [{ id: 'view' }, { id: 'retake' }, { id: 'done' }] } });
+  assert.equal(old.welcome.enabled, true);
+  assert.equal(old.capture.autoStart, true);
+  assert.equal(old.welcome.position, 'center');
+  assert.equal(old.share.layout, 'photo-left');
+  assert.deepEqual(old.share.buttons.map(button => button.id), ['view', 'retake', 'decorate', 'done'], 'Decorate slots in before Done');
+  const off = normalizeGuestScreen({ welcome: { enabled: false, position: 'sideways' }, capture: { autoStart: false }, share: { layout: 'spiral' } });
+  assert.equal(off.welcome.enabled, false);
+  assert.equal(off.capture.autoStart, false);
+  assert.equal(off.welcome.position, 'center');
+  assert.equal(off.share.layout, 'photo-left');
+});
+
+test('U3: button pictures and colours are checked', () => {
+  const { buttonInk, iconGlyph } = require('../src/shared/guest-screen.ts');
+  const value = normalizeGuestScreen({ share: { buttons: [{ id: 'done', icon: 'heart', color: '#FF0000' }, { id: 'view', icon: '<script>', color: 'red' }] } });
+  const byId = id => value.share.buttons.find(button => button.id === id);
+  assert.equal(byId('done').icon, 'heart');
+  assert.equal(byId('done').color, '#ff0000');
+  assert.equal(byId('view').icon, '');
+  assert.equal(byId('view').color, '');
+  assert.equal(iconGlyph('heart'), '❤️');
+  assert.equal(iconGlyph('nope'), '');
+  assert.equal(buttonInk('#ffffff'), '#1c1a17');
+  assert.equal(buttonInk('#13233d'), '#ffffff');
+  const words = screenText(value, true, { eventName: null, photoCount: 1 });
+  assert.equal(words.startLabel, 'แตะเพื่อเริ่มถ่ายรูป');
+  assert.equal(words.label('decorate'), 'ตกแต่งรูป');
 });

@@ -6,8 +6,12 @@ export const GUEST_SCREEN_KEY = 'koko.guest-screen.v1';
 export type ButtonShape = 'rounded' | 'pill' | 'square';
 /** 'app' = the program's Thai sans font, 'serif' = the elegant serif; anything else is the id of a font from the font library. */
 export type ScreenFont = string;
-export type ShareButtonId = 'view' | 'retake' | 'done';
-export type ShareButton = { id: ShareButtonId; visible: boolean; label: string };
+export type ShareButtonId = 'view' | 'retake' | 'decorate' | 'done';
+/** icon: one of BUTTON_ICONS ('' = none); color: #rrggbb fill ('' = the look's own button style). */
+export type ShareButton = { id: ShareButtonId; visible: boolean; label: string; icon: string; color: string };
+/** Where the photo, the buttons and the QR sit on the share screen (landscape screens; portrait screens always stack). */
+export type ShareLayout = 'photo-left' | 'photo-right' | 'qr-first' | 'buttons-bottom' | 'photo-center' | 'photo-top';
+export type WelcomePosition = 'top' | 'center' | 'bottom';
 
 export type GuestScreenStyle = {
   background: string;
@@ -23,20 +27,32 @@ export type GuestScreenStyle = {
 export type GuestScreenSettings = {
   style: GuestScreenStyle;
   /** Empty text = the built-in wording in the booth's language. */
-  welcome: { title: string; message: string; captureLabel: string };
-  capture: { hint: string };
-  share: { heading: string; message: string; qrCaption: string; buttons: ShareButton[] };
+  /** enabled: guests first see a welcome screen with one big start button (off = straight to the camera, as before). */
+  welcome: { enabled: boolean; title: string; message: string; startLabel: string; position: WelcomePosition; captureLabel: string };
+  /** autoStart: after Start (and the frame choice) the countdown begins by itself; off = guests press the shutter button. */
+  capture: { hint: string; autoStart: boolean };
+  share: { heading: string; message: string; qrCaption: string; layout: ShareLayout; buttons: ShareButton[] };
 };
 
-export const SHARE_BUTTON_IDS: readonly ShareButtonId[] = ['view', 'retake', 'done'];
-export const TEXT_LIMITS = { title: 80, message: 160, captureLabel: 24, hint: 40, heading: 60, qrCaption: 80, buttonLabel: 24 } as const;
+export const SHARE_BUTTON_IDS: readonly ShareButtonId[] = ['view', 'retake', 'decorate', 'done'];
+export const SHARE_LAYOUTS: readonly ShareLayout[] = ['photo-left', 'photo-right', 'qr-first', 'buttons-bottom', 'photo-center', 'photo-top'];
+export const WELCOME_POSITIONS: readonly WelcomePosition[] = ['top', 'center', 'bottom'];
+/** Small pictures a button can carry in front of its words. */
+export const BUTTON_ICONS: readonly { id: string; glyph: string }[] = [
+  { id: 'camera', glyph: '📷' }, { id: 'retake', glyph: '🔄' }, { id: 'check', glyph: '✅' }, { id: 'eye', glyph: '👀' }, { id: 'sparkle', glyph: '✨' },
+  { id: 'art', glyph: '🎨' }, { id: 'heart', glyph: '❤️' }, { id: 'star', glyph: '⭐' }, { id: 'gift', glyph: '🎁' }, { id: 'phone', glyph: '📱' }
+];
+export const iconGlyph = (id: string) => BUTTON_ICONS.find(icon => icon.id === id)?.glyph ?? '';
+export const TEXT_LIMITS = { title: 80, message: 160, captureLabel: 24, startLabel: 24, hint: 40, heading: 60, qrCaption: 80, buttonLabel: 24 } as const;
 
 /** The look guests had before this editor existed: black, warm gold buttons. */
 export const DEFAULT_GUEST_SCREEN: GuestScreenSettings = {
   style: { background: '#080808', panel: '#121212', ink: '#f4efe6', accent: '#d8b56a', accentInk: '#1c1a17', titleFont: 'app', bodyFont: 'app', buttonShape: 'rounded', showBrand: true },
-  welcome: { title: '', message: '', captureLabel: '' },
-  capture: { hint: '' },
-  share: { heading: '', message: '', qrCaption: '', buttons: [{ id: 'view', visible: true, label: '' }, { id: 'retake', visible: true, label: '' }, { id: 'done', visible: true, label: '' }] }
+  welcome: { enabled: true, title: '', message: '', startLabel: '', position: 'center', captureLabel: '' },
+  capture: { hint: '', autoStart: true },
+  share: { heading: '', message: '', qrCaption: '', layout: 'photo-left', buttons: [
+    { id: 'view', visible: true, label: '', icon: '', color: '' }, { id: 'retake', visible: true, label: '', icon: '', color: '' },
+    { id: 'decorate', visible: true, label: '', icon: 'art', color: '' }, { id: 'done', visible: true, label: '', icon: '', color: '' }] }
 };
 
 /** Ready-made looks the owner can start from (colours only; words stay as they are). */
@@ -54,6 +70,7 @@ const record = (value: unknown): Record<string, unknown> => (value && typeof val
 // Keeps printable text on one line: control characters and line breaks go, length is capped.
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
 const colour = (value: unknown, fallback: string) => (typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : fallback);
+const defaultButton = (id: ShareButtonId): ShareButton => DEFAULT_GUEST_SCREEN.share.buttons.find(button => button.id === id) ?? { id, visible: true, label: '', icon: '', color: '' };
 const font = (value: unknown, fallback: string) => (typeof value === 'string' && /^[a-z0-9-]{1,64}$/i.test(value) ? value : fallback);
 
 export function normalizeGuestScreen(value: unknown): GuestScreenSettings {
@@ -68,9 +85,11 @@ export function normalizeGuestScreen(value: unknown): GuestScreenSettings {
     if (!SHARE_BUTTON_IDS.includes(id) || seen.has(id)) continue;
     seen.add(id);
     // "Done" can never be hidden: without it guests could not finish their round.
-    buttons.push({ id, visible: id === 'done' ? true : button.visible !== false, label: text(button.label, TEXT_LIMITS.buttonLabel) });
+    const icon = typeof button.icon === 'string' && BUTTON_ICONS.some(item => item.id === button.icon) ? button.icon : (button.icon === undefined ? defaultButton(id).icon : '');
+    buttons.push({ id, visible: id === 'done' ? true : button.visible !== false, label: text(button.label, TEXT_LIMITS.buttonLabel), icon, color: colour(button.color, '') });
   }
-  for (const id of SHARE_BUTTON_IDS) if (!seen.has(id)) buttons.push({ id, visible: true, label: '' });
+  // New buttons go just before Done so an older saved order keeps working.
+  for (const id of SHARE_BUTTON_IDS) if (!seen.has(id)) { const done = buttons.findIndex(item => item.id === 'done'); buttons.splice(done < 0 ? buttons.length : done, 0, defaultButton(id)); }
   return {
     style: {
       background: colour(style.background, base.background), panel: colour(style.panel, base.panel), ink: colour(style.ink, base.ink),
@@ -79,16 +98,18 @@ export function normalizeGuestScreen(value: unknown): GuestScreenSettings {
       buttonShape: SHAPES.includes(style.buttonShape as ButtonShape) ? style.buttonShape as ButtonShape : base.buttonShape,
       showBrand: style.showBrand !== false
     },
-    welcome: { title: text(welcome.title, TEXT_LIMITS.title), message: text(welcome.message, TEXT_LIMITS.message), captureLabel: text(welcome.captureLabel, TEXT_LIMITS.captureLabel) },
-    capture: { hint: text(capture.hint, TEXT_LIMITS.hint) },
-    share: { heading: text(share.heading, TEXT_LIMITS.heading), message: text(share.message, TEXT_LIMITS.message), qrCaption: text(share.qrCaption, TEXT_LIMITS.qrCaption), buttons }
+    welcome: { enabled: welcome.enabled !== false, title: text(welcome.title, TEXT_LIMITS.title), message: text(welcome.message, TEXT_LIMITS.message), startLabel: text(welcome.startLabel, TEXT_LIMITS.startLabel),
+      position: WELCOME_POSITIONS.includes(welcome.position as WelcomePosition) ? welcome.position as WelcomePosition : 'center', captureLabel: text(welcome.captureLabel, TEXT_LIMITS.captureLabel) },
+    capture: { hint: text(capture.hint, TEXT_LIMITS.hint), autoStart: capture.autoStart !== false },
+    share: { heading: text(share.heading, TEXT_LIMITS.heading), message: text(share.message, TEXT_LIMITS.message), qrCaption: text(share.qrCaption, TEXT_LIMITS.qrCaption),
+      layout: SHARE_LAYOUTS.includes(share.layout as ShareLayout) ? share.layout as ShareLayout : 'photo-left', buttons }
   };
 }
 
 /** Built-in words, used wherever the owner left a text empty. */
 export function screenText(settings: GuestScreenSettings, th: boolean, context: { eventName: string | null; photoCount: number }) {
   const label = (id: ShareButtonId) => settings.share.buttons.find(button => button.id === id)?.label || ({
-    view: th ? 'ดูภาพ' : 'View photo', retake: th ? 'ถ่ายใหม่' : 'Retake', done: th ? 'เสร็จแล้ว' : 'Done'
+    view: th ? 'ดูภาพ' : 'View photo', retake: th ? 'ถ่ายใหม่' : 'Retake', decorate: th ? 'ตกแต่งรูป' : 'Decorate', done: th ? 'เสร็จแล้ว' : 'Done'
   })[id];
   const retakeShown = settings.share.buttons.some(button => button.id === 'retake' && button.visible);
   return {
@@ -96,6 +117,7 @@ export function screenText(settings: GuestScreenSettings, th: boolean, context: 
     message: settings.welcome.message || (context.photoCount > 1
       ? (th ? `จัดท่าให้พร้อม แล้วกดปุ่มถ่ายภาพ กล้องจะถ่าย ${context.photoCount} ภาพต่อกัน` : `Strike a pose and press the button: the camera takes ${context.photoCount} photos in a row.`)
       : (th ? 'จัดท่าให้พร้อม แล้วกดปุ่มเพื่อถ่ายภาพ' : 'Strike a pose and press the button.')),
+    startLabel: settings.welcome.startLabel || (th ? 'แตะเพื่อเริ่มถ่ายรูป' : 'Tap to start'),
     captureLabel: settings.welcome.captureLabel || (th ? 'ถ่ายภาพ' : 'CAPTURE'),
     hint: settings.capture.hint,
     heading: settings.share.heading || (th ? 'ชอบภาพนี้ไหม' : 'Happy with it?'),
@@ -115,6 +137,9 @@ export function screenStyleVars(style: GuestScreenStyle, fontFor: (font: ScreenF
     '--g-radius': style.buttonShape === 'pill' ? '999px' : style.buttonShape === 'square' ? '4px' : '14px'
   };
 }
+
+/** Dark or light words, whichever reads better on a button of this colour. */
+export function buttonInk(color: string): string { return contrastRatio(color, '#ffffff') >= contrastRatio(color, '#1c1a17') ? '#ffffff' : '#1c1a17'; }
 
 /** WCAG contrast ratio of two #rrggbb colours (1..21); the editor warns below 4.5. */
 export function contrastRatio(a: string, b: string): number {

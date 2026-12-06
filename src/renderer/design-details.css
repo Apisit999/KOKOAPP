@@ -850,7 +850,8 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .guest-themed-app .guestbook-open { border-radius:var(--g-radius) }
 /* The drawing is isolated from the operator theme: its words always use the guest-screen colours. */
 .gs-mock-box .gs-mock :is(h1, p, strong, span, small) { color:inherit !important }
-.gs-mock-box .gs-mock .gs-title { color:var(--g-ink) !important; font-size:46px }
+.gs-mock-box .gs-mock .gs-title { color:var(--g-ink) !important }
+.gs-mock-box .gs-mock > .gs-title { font-size:46px }
 .gs-mock-box .gs-mock .gs-btn.primary, .gs-mock-box .gs-mock .gs-btn.primary * { color:var(--g-accent-ink) !important }
 .gs-mock-box .gs-mock .gs-count { color:var(--g-accent) !important }
 .gs-mock-box .gs-mock .gs-count small { color:#fff !important }
@@ -859,3 +860,108 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .guest-themed-app .guest-brand-lockup .brand-wordmark, .guest-themed-app .guest-brand-lockup .brand-subtitle { color:var(--g-ink) }
 /* the drawing's countdown matches guest mode: a dark disc with the number in the main colour */
 .gs-mock-box .gs-mock .gs-count { inset:auto; position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:340px; height:340px; border-radius:50%; background:rgba(9,9,9,.82); border:2px solid color-mix(in srgb, var(--g-accent) 60%, transparent); font-size:200px }
+
+/* U4 welcome screen: same component in guest mode and in the editor's drawing. Sizes use container units so the
+   drawing (scaled 1280x720) and a real 1366x768 or 1920x1080 screen keep the same proportions. */
+.guest-welcome-layer { position:fixed; inset:0; z-index:8; container-type:size; background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font) }
+.gs-mock { container-type:size }
+.gs-welcome-screen { position:absolute; inset:0; display:flex; flex-direction:column; padding:2.5cqmin 2.5cqmin; box-sizing:border-box; background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font); text-align:center }
+.gs-welcome-screen .gs-brand { flex:none }
+.gs-welcome-body { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3.2cqmin; padding:3cqmin 6cqmin }
+.gs-pos-top .gs-welcome-body { justify-content:flex-start; padding-top:8cqmin }
+.gs-pos-bottom .gs-welcome-body { justify-content:flex-end; padding-bottom:9cqmin }
+.gs-welcome-screen .gs-title { margin:0; font-family:var(--g-title-font); font-size:clamp(28px, 8cqmin, 120px); line-height:1.12; color:var(--g-ink); font-weight:700 }
+.gs-welcome-screen .gs-message { margin:0; max-width:80%; font-size:clamp(16px, 3.6cqmin, 44px); line-height:1.4; opacity:.85; color:var(--g-ink) }
+.gs-start { display:inline-flex; align-items:center; gap:1.4cqmin; min-height:clamp(64px, 13cqmin, 150px); padding:0 clamp(28px, 5cqmin, 90px); border:0; border-radius:var(--g-radius);
+  background:var(--g-accent); color:var(--g-accent-ink); font-family:var(--g-body-font); font-size:clamp(20px, 4cqmin, 56px); font-weight:700; cursor:pointer;
+  box-shadow:0 1.2cqmin 3.5cqmin color-mix(in srgb, var(--g-accent) 35%, transparent); animation:gs-breathe 2.6s ease-in-out infinite }
+.gs-mock .gs-start { animation:none }
+@keyframes gs-breathe { 0%, 100% { transform:scale(1) } 50% { transform:scale(1.035) } }
+@media (prefers-reduced-motion: reduce) { .gs-start { animation:none } }
+.gs-secondary { min-height:56px; padding:0 26px; border:1px solid color-mix(in srgb, var(--g-ink) 30%, transparent); border-radius:var(--g-radius); background:transparent; color:var(--g-ink); font-family:var(--g-body-font); font-size:clamp(16px, 2.6cqmin, 28px); cursor:pointer }
+.guest-welcome-layer .gs-brand { display:flex; align-items:center; gap:12px; padding-bottom:1.6cqmin; border-bottom:1px solid color-mix(in srgb, var(--g-ink) 18%, transparent); font-family:'Cormorant Garamond', Georgia, serif; font-size:clamp(22px, 4cqmin, 40px); text-align:left }
+.guest-welcome-layer .gs-brand img { width:clamp(36px, 6cqmin, 60px); height:auto; border-radius:6px }
+.guest-welcome-layer .gs-exit { margin-left:auto; min-height:48px; padding:0 16px; border:1px solid color-mix(in srgb, var(--g-ink) 25%, transparent); border-radius:10px; background:transparent; color:var(--g-ink); font-family:var(--g-body-font); font-size:16px; cursor:pointer }
+.gs-icon { margin-right:.45em }
+/* frame step */
+.guest-frame-step { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4cqmin; padding:4cqmin 4cqmin; box-sizing:border-box }
+.guest-frame-step .gs-title { margin:0; font-family:var(--g-title-font); font-size:clamp(26px, 7cqmin, 80px); color:var(--g-ink) }
+.guest-frame-step .guest-frame-picker { width:100%; margin:0; background:transparent; border:0 }
+.guest-frame-step .guest-frame-picker-title { display:none }
+.guest-frame-step .guest-frame-picker-row { justify-content:center; gap:3cqmin }
+.guest-frame-step .guest-frame-picker-row button { min-width:clamp(140px, 16cqmin, 280px); padding:1.5cqmin; border-radius:var(--g-radius); background:var(--g-panel); color:var(--g-ink); border:2px solid color-mix(in srgb, var(--g-ink) 20%, transparent); font-size:clamp(15px, 2.6cqmin, 28px) }
+.guest-frame-step .guest-frame-picker-row button.on { border-color:var(--g-accent); box-shadow:0 0 0 4px color-mix(in srgb, var(--g-accent) 35%, transparent) }
+.guest-frame-step .guest-frame-picker-row img { max-height:40cqmin }
+
+/* U3: share-screen layouts in guest mode (landscape screens; portrait keeps the stacked layout) */
+@media (orientation: landscape) {
+  .guest-camera-panel.guest-reviewing[class*="share-"] .studio-left:has(.guest-composition):has(.photo-cloud-share) > .guest-composition { order:0 }
+  .guest-camera-panel.share-photo-right.guest-reviewing .studio-left:has(.guest-composition):has(.photo-cloud-share) { grid-template-columns:minmax(340px,36%) minmax(0,1fr) }
+  .guest-camera-panel.share-photo-right.guest-reviewing .studio-left:has(.photo-cloud-share) > .guest-composition { grid-column:2; grid-row:1 / span 2 }
+  .guest-camera-panel.share-photo-right.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:1; grid-row:1 }
+  .guest-camera-panel.share-photo-right.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:1; grid-row:2 }
+  .guest-camera-panel.share-qr-first.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:2; grid-row:1 }
+  .guest-camera-panel.share-qr-first.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:2; grid-row:2 }
+  .guest-camera-panel.share-buttons-bottom.guest-reviewing .studio-left:has(.guest-composition):has(.photo-cloud-share) { grid-template-rows:1fr auto }
+  .guest-camera-panel.share-buttons-bottom.guest-reviewing .studio-left:has(.photo-cloud-share) > .guest-composition { grid-column:1; grid-row:1 }
+  .guest-camera-panel.share-buttons-bottom.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:2; grid-row:1; align-self:center }
+  .guest-camera-panel.share-buttons-bottom.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:1 / span 2; grid-row:2 }
+  .guest-camera-panel.share-buttons-bottom.guest-reviewing .studio-left:has(.photo-cloud-share) .guest-composition img { max-height:calc(100vh - 380px) }
+  .guest-camera-panel.share-photo-center.guest-reviewing .studio-left:has(.guest-composition):has(.photo-cloud-share) { grid-template-columns:1fr 1fr; grid-template-rows:auto auto }
+  .guest-camera-panel.share-photo-center.guest-reviewing .studio-left:has(.photo-cloud-share) > .guest-composition { grid-column:1 / span 2; grid-row:1; justify-self:center }
+  .guest-camera-panel.share-photo-center.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:1; grid-row:2 }
+  .guest-camera-panel.share-photo-center.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:2; grid-row:2 }
+  .guest-camera-panel.share-photo-center.guest-reviewing .studio-left:has(.photo-cloud-share) .guest-composition img { max-height:calc(100vh - 430px) }
+  .guest-camera-panel.share-photo-top.guest-reviewing .studio-left:has(.guest-composition):has(.photo-cloud-share) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto }
+  .guest-camera-panel.share-photo-top.guest-reviewing .studio-left:has(.photo-cloud-share) > .guest-composition { grid-column:1; grid-row:1 }
+  .guest-camera-panel.share-photo-top.guest-reviewing .studio-left:has(.guest-composition) > .review-feedback { grid-column:1; grid-row:2 }
+  .guest-camera-panel.share-photo-top.guest-reviewing .studio-left:has(.guest-composition) > .photo-cloud-share { grid-column:1; grid-row:3 }
+  .guest-camera-panel.share-photo-top.guest-reviewing .studio-left:has(.photo-cloud-share) .guest-composition img { max-height:calc(100vh - 470px) }
+}
+.guest-themed-app .guest-camera-panel .review-actions .guest-decorate-open { display:inline-flex; align-items:center; margin:0 }
+
+/* same layouts in the drawing */
+.gs-share { display:grid; grid-template-columns:1.6fr 1fr; grid-template-rows:auto 1fr; grid-template-areas:"photo feedback" "photo qr"; gap:20px }
+.gs-share .gs-result { grid-area:photo } .gs-share .gs-feedback { grid-area:feedback; align-self:start } .gs-share .gs-qr-card { grid-area:qr; align-self:start }
+.gs-layout-photo-right { grid-template-columns:1fr 1.6fr; grid-template-areas:"feedback photo" "qr photo" }
+.gs-layout-qr-first { grid-template-areas:"photo qr" "photo feedback" }
+.gs-layout-buttons-bottom { grid-template-rows:1fr auto; grid-template-areas:"photo qr" "feedback feedback" }
+.gs-layout-buttons-bottom .gs-qr-card { align-self:center }
+.gs-layout-photo-center { grid-template-columns:1fr 1fr; grid-template-rows:1fr auto; grid-template-areas:"photo photo" "feedback qr" }
+.gs-layout-photo-top { grid-template-columns:1fr; grid-template-rows:1fr auto auto; grid-template-areas:"photo" "feedback" "qr" }
+.gs-layout-photo-center .gs-result, .gs-layout-photo-top .gs-result, .gs-layout-buttons-bottom .gs-result { min-height:0; overflow:hidden }
+.gs-shutter.is-busy b { opacity:.45 }
+/* editor: layout icons and per-button look */
+.gs-layouts { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px }
+.gs-layouts button { display:grid; justify-items:center; gap:4px; padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:none; color:var(--text); font-size:12px; cursor:pointer }
+.gs-layouts button.selected { border-color:var(--gold); background:var(--gold-sheen); font-weight:600 }
+.gs-layout-icon { display:grid; width:56px; height:34px; gap:2px; grid-template-columns:1.6fr 1fr; grid-template-rows:1fr 1fr; grid-template-areas:"p f" "p q" }
+.gs-layout-icon b, .gs-layout-icon u, .gs-layout-icon s { display:block; border-radius:2px; text-decoration:none }
+.gs-layout-icon b { grid-area:p; background:#b9a989 } .gs-layout-icon u { grid-area:f; background:#8a6420 } .gs-layout-icon s { grid-area:q; background:#d8cfbd }
+.gs-li-photo-right { grid-template-columns:1fr 1.6fr; grid-template-areas:"f p" "q p" }
+.gs-li-qr-first { grid-template-areas:"p q" "p f" }
+.gs-li-buttons-bottom { grid-template-rows:1.6fr 1fr; grid-template-areas:"p q" "f f" }
+.gs-li-photo-center { grid-template-columns:1fr 1fr; grid-template-rows:1.6fr 1fr; grid-template-areas:"p p" "f q" }
+.gs-li-photo-top { grid-template-columns:1fr; grid-template-rows:1.6fr 1fr 1fr; grid-template-areas:"p" "f" "q" }
+.gs-button-card { display:grid; gap:6px; padding:8px 0; border-bottom:1px dashed var(--border) }
+.gs-button-card:last-of-type { border-bottom:0 }
+.gs-button-look { display:flex; flex-wrap:wrap; gap:10px; align-items:center; font-size:13px }
+.gs-button-look label { display:flex; align-items:center; gap:6px }
+.gs-button-look select { min-height:34px }
+.gs-button-look input[type=color] { width:38px; height:30px; padding:0; border:1px solid var(--border); border-radius:6px }
+
+/* second display follows the event's guest-screen look */
+.guest-display.guest-display-themed { background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font) }
+.guest-display-themed .brand-wordmark, .guest-display-themed .brand-subtitle, .guest-display-themed .guest-display-event, .guest-display-themed .guest-display-footer strong, .guest-display-themed .guest-display-footer span, .guest-display-themed .guest-display-footer small { color:var(--g-ink) }
+.guest-display-themed.no-brand .koko-header-brand > img, .guest-display-themed.no-brand .koko-header-brand > div { visibility:hidden }
+.guest-display-themed .guest-display-stage { background:var(--g-panel); border-color:color-mix(in srgb, var(--g-accent) 40%, transparent) }
+.guest-display-themed .guest-display-countdown { color:var(--g-accent); font-family:var(--g-title-font) }
+.guest-display-themed .guest-display-qr { background:var(--g-panel); color:var(--g-ink) }
+.gs-share .gs-card { text-align:left }
+.gs-mock .gs-btn { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap }
+/* "Copy album link" is for the operator; a guest at the booth cannot use it (the email box keeps its own button). */
+.guest-camera-panel.guest-reviewing .photo-cloud-share > button { display:none }
+/* touch mode sets every guest button to 20px (html.touch.touch.touch); the welcome screen keeps its own bigger sizes */
+.guest-welcome-layer .gs-welcome-body .gs-start.gs-start { min-height:clamp(64px, 13cqmin, 150px); font-size:clamp(20px, 4cqmin, 56px) }
+.guest-welcome-layer .gs-welcome-body .gs-secondary.gs-secondary, .guest-welcome-layer .gs-secondary.gs-secondary { min-height:64px; font-size:clamp(18px, 2.6cqmin, 28px) }
+.guest-frame-step .guest-frame-picker-row button.gs-pick, .guest-frame-step.guest-frame-step .guest-frame-picker-row button { font-size:clamp(16px, 2.6cqmin, 28px) }
