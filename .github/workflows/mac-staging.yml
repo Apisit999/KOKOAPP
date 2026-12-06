@@ -1,0 +1,37 @@
+name: Mac staging build
+# Builds the Mac app that talks to studio-staging.kokomemory.com and attaches the zip to a GitHub pre-release.
+# Start it by pushing a tag: git tag mac-staging-v0.1.38 && git push origin mac-staging-v0.1.38
+# The values below are PUBLIC (server address and public key); every staging app already contains them.
+on:
+  push:
+    tags: ["mac-staging-v*"]
+permissions:
+  contents: write
+jobs:
+  mac-staging:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      KOKO_BUILD_CHANNEL: staging
+      KOKO_LICENSE_API_BASE_URL: "https://studio-staging.kokomemory.com"
+      KOKO_PHOTO_PUBLIC_BASE_URL: "https://studio-staging.kokomemory.com"
+      KOKO_LICENSE_PRODUCT_ID: "koko-photobooth"
+      KOKO_LICENSE_TRUSTED_KEYS_JSON: "{\"koko-studio-staging-2026-10\":\"-----BEGIN PUBLIC KEY-----\\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAub0QyiGECzupA3Ctoi0r\\nhiIL6c9c2jszkB92Ftkeo746BgocI2TTBeVxq1wnH86EvYIGUp08cscCTrwDL8Il\\nwQtwoo+GUbVEI11iF+PBhYpzSePwHnKfPdCk4ki6G+L9bJ0Sw7p5REmnnu0RunOr\\nTknJt505G/bn+T/Fg69yoPpGgnzAGtzzq9MzMXDZE5sr+TPzyrN4bz8hP7pIMAHu\\nR6IKZWV3J1nOdhcmVansH33u6fbfsdkkY7Ym0UQusLPBac3hNSgGG4RStbsHFW3+\\nknBAINfX86gwgOD6vTcFGw4vW2P4ruDdQ0DHBcNR5oIHnd/RmcsXRsBqnO38fRkS\\nWvu31vMQ8uDzyNUkP3TOauGtK6CLaZpKN9WQdBXgyt2VP2pU9thKU7DoBfnQDzpQ\\nEhNsY5MORy5EzsYIZwx9Ox49sh9mKdZKMt/OpaGMJKOtNpxNF9iYW8o2MZtXBOkH\\ni/4UzyraIBZg+pNLZdnMpd6BTsNdvYt/Z4fDms+kSOjXAgMBAAE=\\n-----END PUBLIC KEY-----\"}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Package for Mac (Apple silicon and Intel), staging
+        run: npx electron-forge make --platform darwin --arch universal
+      - name: Pre-release with the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP=$(ls out/make/zip/darwin/universal/*.zip | head -n 1)
+          shasum -a 256 "$ZIP" > "$ZIP.sha256"
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" --prerelease --title "Keepsake Studio for Mac (staging) $GITHUB_REF_NAME" --notes "Unsigned test build for studio-staging.kokomemory.com. First open: right-click the app > Open."
