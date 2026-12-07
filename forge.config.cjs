@@ -2,7 +2,7 @@ const path = require('node:path');
 const stagingBuild = process.env.KOKO_BUILD_CHANNEL === 'staging';
 const appIdentifier = stagingBuild ? 'KOKOPhotoboothStaging' : 'KOKOPhotobooth';
 const executableName = stagingBuild ? 'KOKOStudioStaging' : 'KOKOPhotobooth';
-const appName = stagingBuild ? 'KOKO Studio Staging' : 'KOKO Studio';
+const appName = stagingBuild ? 'Keepsake Studio Staging' : 'Keepsake Studio';
 // Windows code signing is OFF unless the signing machine sets KOKO_WINDOWS_SIGN_PARAMS (signtool arguments, see docs/CODE_SIGNING_TH.md).
 // Cloud certificates (Certum SimplySign, SSL.com eSigner, Sectigo) all end up as signtool parameters, so one switch covers them.
 const windowsSign = process.env.KOKO_WINDOWS_SIGN_PARAMS ? {
@@ -34,8 +34,8 @@ module.exports = {
     appBundleId: stagingBuild ? 'com.koko.studio.staging' : 'com.koko.studio',
     icon: path.join(__dirname, 'assets', 'koko-studio'),
     extendInfo: {
-      NSCameraUsageDescription: 'KOKO Studio uses the camera to preview and capture event photos.',
-      NSMicrophoneUsageDescription: 'KOKO Studio uses the microphone when recording event videos.'
+      NSCameraUsageDescription: 'Keepsake Studio uses the camera to preview and capture event photos.',
+      NSMicrophoneUsageDescription: 'Keepsake Studio uses the microphone when recording event videos.'
     }
   },
   makers: [

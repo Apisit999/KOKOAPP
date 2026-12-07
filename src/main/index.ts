@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol, screen, session, shell, safeStorage } from 'electron';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, renameSync, unlinkSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, renameSync, unlinkSync, rmdirSync, lstatSync, realpathSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -50,9 +50,18 @@ import os from 'node:os';
 import { triggerShutter, ShutterError } from './services/remote-shutter';
 
 const stagingBuild = process.env.KOKO_BUILD_CHANNEL === 'staging';
-if (stagingBuild) {
-  app.setName('KOKO Studio Staging');
-  app.setPath('userData', path.join(app.getPath('appData'), 'KOKO Studio Staging'));
+// The program is called Keepsake Studio, but settings, licence and the photo index stay in the folder the first versions
+// made ("KOKO Studio" / "KOKO Studio Staging"): the rename must not move or lose them. A test profile (--user-data-dir) still wins outside staging.
+app.setName(stagingBuild ? 'Keepsake Studio Staging' : 'Keepsake Studio');
+if (stagingBuild || !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), stagingBuild ? 'KOKO Studio Staging' : 'KOKO Studio'));
+/** Shortcuts made by earlier versions: "KOKO Studio…" (and "Keepsake Studio…" from 0.1.40 test builds) in a Start-menu folder "KOKO". */
+function removeOldShortcuts() {
+  const oldFolder = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KOKO');
+  const oldName = `${stagingBuild ? 'KOKO Studio Staging' : 'KOKO Studio'}.lnk`;
+  for (const file of [path.join(oldFolder, oldName), path.join(oldFolder, `${app.getName()}.lnk`), path.join(app.getPath('desktop'), oldName)]) {
+    try { unlinkSync(file); } catch { /* not there: nothing to tidy */ }
+  }
+  try { rmdirSync(oldFolder); } catch { /* other programs' shortcuts still in it, or already gone */ }
 }
 
 function handleSquirrelEvent(): boolean {
@@ -62,6 +71,8 @@ function handleSquirrelEvent(): boolean {
   const updateExe = path.resolve(path.dirname(process.execPath), '..', 'Update.exe');
   const run = (args: string[]) => spawn(updateExe, args, { detached: true }).on('close', () => app.quit());
   if (command === '--squirrel-install' || command === '--squirrel-updated') {
+    // New shortcuts are "Keepsake Studio…" in a "KOKO MEMORY" folder (from package.json author); drop the old ones.
+    removeOldShortcuts();
     run([`--createShortcut=${executableName}`]);
     return true;
   }

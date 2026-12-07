@@ -1,9 +1,9 @@
 {
   "name": "koko-photobooth",
-  "productName": "KOKO Studio",
-  "version": "0.1.39",
-  "description": "KOKO Studio event photo booth",
-  "author": "KOKO",
+  "productName": "Keepsake Studio",
+  "version": "0.1.40",
+  "description": "Keepsake Studio event photo booth",
+  "author": "KOKO MEMORY",
   "main": ".vite/build/main.cjs",
   "scripts": {
     "start": "electron-forge start",
