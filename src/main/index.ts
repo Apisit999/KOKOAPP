@@ -422,12 +422,23 @@ const boothRemote = new BoothRemote({
   call: status => licenses().studioCloudCall('/v1/desktop/cloud/booth/heartbeat', { boothName: os.hostname().slice(0, 60), status }),
   onCommand: kind => { log('booth-remote-command', undefined, { kind }); mainWindow?.webContents.send('koko:remote-command', kind); }
 });
+let lastBoothBeat = '';
 async function sendBoothHeartbeat() {
   if (!net.isOnline()) return;
   try {
-    const sessions = captureSessions().list(500);
+    // Newest first, 200 a page (the store's limit): read on until a page reaches yesterday.
+    const now = Date.now();
+    let today = 0;
+    for (let offset = 0; ; offset += 200) {
+      const page = captureSessions().list(200, offset);
+      const count = roundsToday(page, now);
+      today += count;
+      if (page.length < 200 || count < page.length) break;
+    }
     const waiting = configuredPhotoRoot() ? studioCloud().pendingSummary(captureSessions().listForCloudRecovery()) : null;
-    await boothRemote.beat({ ...rendererRemoteStatus, roundsToday: roundsToday(sessions, Date.now()), uploadsWaiting: waiting?.photos ?? 0, emailsWaiting: studioCloud().pendingEmailCount(), version: app.getVersion(), platform: process.platform === 'darwin' ? 'mac' : 'windows' });
+    const result = await boothRemote.beat({ ...rendererRemoteStatus, roundsToday: today, uploadsWaiting: waiting?.photos ?? 0, emailsWaiting: studioCloud().pendingEmailCount(), version: app.getVersion(), platform: process.platform === 'darwin' ? 'mac' : 'windows' });
+    // Logged only when it changes, so a booth left on all day does not fill the log.
+    if (result !== 'skipped' && result !== lastBoothBeat) { lastBoothBeat = result; log('booth-remote', undefined, { result }); }
   } catch (error) { log('booth-remote-failed', error); }
 }
 /** Emails guests their round's link once the round's photos are all in the cloud. Never throws; what is left waits for the next pass. */
