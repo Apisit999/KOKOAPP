@@ -195,3 +195,38 @@
 .my-event-cover .cover-date b { font: 600 58px/1 var(--font-heading) }
 .my-event-cover .cover-date small, .my-event-cover .cover-nodate small { font: 600 14px/1.4 var(--font-ui); opacity: .8 }
 .my-event-cover .cover-nodate { display: grid; justify-items: center; gap: 6px; opacity: .85 }
+
+/* Review 2026-12-07: spacing bugs found by measuring every operator page at 1280×800, 1366×768 and 1920×1080. */
+/* "STUDIO · BY KOKO MEMORY" ran 3px past the sidebar edge */
+.app:not(.contrast) .shell .brand-button { gap: 8px }
+.app:not(.contrast) .shell .brand-button .brand-symbol { flex-basis: 40px; width: 40px; height: 40px }
+.app:not(.contrast) .shell .brand-lockup small { font-size: 10px }
+/* sidebar items were 2px apart, the active one touched the next */
+.app:not(.contrast) .shell .sidebar .nav-group { gap: 6px }
+/* top-bar camera pill: border from the light theme, no padding */
+.app:not(.contrast) .shell .camera-top-status { padding: 4px 12px }
+/* account button while its page is open: the dark theme's gradient left dark text on near-black */
+.app:not(.contrast) .shell .sidebar-account.active { background: var(--accent-soft); border-color: #e8d6ad; color: var(--text); box-shadow: none }
+/* the "every section is a white card" rule gives these a border but they had no padding */
+.app:not(.contrast) .shell .layout-library { padding: 14px }
+.app:not(.contrast) .shell .shortcut-group { padding: 14px 16px }
+.layout-library-head h2, .layout-library-head .primary { white-space: nowrap }
+/* template tabs: the selected one kept the dark theme's cream text on a pale chip */
+.app:not(.contrast) .shell .template-tabs { border-bottom-color: var(--border) }
+.app:not(.contrast) .shell .template-tabs button { color: var(--secondary); border-color: var(--border) }
+.app:not(.contrast) .shell .template-tabs button.selected { color: var(--text); background: var(--accent-soft); border-color: var(--gold); font-weight: 600 }
+/* links under each layout card wrapped 2px apart */
+.layout-card-actions { gap: 6px 12px }
+/* a label with a small select beside it in a settings card ("ภาพเผื่อ") */
+.storage-settings > label:not(.audio-toggle) { display: flex; align-items: center; gap: 10px; white-space: nowrap }
+.app:not(.contrast) .shell .storage-settings > label > select { padding: 0 10px; min-width: 96px }
+/* print count + reset button */
+.print-limits-used { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px }
+/* wizard step 3: names sat at different heights because the layout drawings differ in height */
+.wizard-layouts .wizard-choice { grid-template-rows: 132px auto 1fr; align-content: start }
+.wizard-layouts .layout-mini { align-self: center }
+/* template editor: the save/export bar's top line was white on white, so content scrolling under it looked overlapped */
+.app:not(.contrast) .shell .template-studio > .template-controls > .template-actions { border-top-color: var(--border); box-shadow: 0 -8px 14px -10px rgba(40,30,10,.18) }
+/* print options: a checkbox label was a grid, so "แนวนอน" stood on one line and its box alone, centred, on the next */
+.print-options label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 10px }
+.print-options label:has(> input[type="checkbox"]) > input { order: -1; margin: 0 }

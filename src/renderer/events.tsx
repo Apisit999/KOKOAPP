@@ -179,7 +179,7 @@ function NewEventWizard({ th, onClose, onCreated }: { th: boolean; onClose: () =
             <LayoutMini preset={preset} />
             <span>{th ? preset.name.th : preset.name.en}</span><small>{preset.count} {th ? 'ภาพต่อรอบ' : preset.count === 1 ? 'photo per round' : 'photos per round'}</small>
           </button>)}</div>
-          <p className="wizard-hint" style={{ marginTop: 16 }}>{th ? 'เปลี่ยนสี ข้อความ ใส่โลโก้ หรือกรอบ PNG ของตัวเองได้ที่แท็บ "เทมเพลต" ของงาน' : 'Change colours and text, or add a logo or your own PNG frame, in the event’s Templates tab.'}</p>
+          <p className="wizard-hint" style={{ marginTop: 16 }}>{th ? 'เปลี่ยนสี ข้อความ ใส่โลโก้ หรือกรอบ PNG ของตัวเองได้ที่หัวข้อ "เลย์เอาต์ภาพ" ของงาน' : 'Change colours and text, or add a logo or your own PNG frame, in the event’s Photo layout section.'}</p>
         </>}
         {error && <p className="wizard-error" role="alert">{error}</p>}
       </div>

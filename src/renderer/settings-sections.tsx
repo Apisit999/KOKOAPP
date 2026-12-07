@@ -111,8 +111,8 @@ export function PrintLimitsSettings({ th, activeEventId, activeEventName, onMess
       <label>{th ? 'สูงสุดต่องาน (0 = ไม่จำกัด)' : 'Most per event (0 = no limit)'}<input type="number" min={0} max={100000} step={10} value={limits.perEvent} onChange={event => save({ ...limits, perEvent: Number(event.target.value) || 0 })} /></label>
     </div>
     <label className="audio-toggle"><input type="checkbox" checked={limits.guestChoose} onChange={event => save({ ...limits, guestChoose: event.target.checked })} /> <span>{th ? 'ให้แขกเลือกจำนวนใบเองบนจอ (โหมดแขก + โหมดอัตโนมัติ)' : 'Guests choose how many copies on screen (guest mode + auto mode)'}</span></label>
-    <small>{th ? `งาน "${activeEventName ?? 'ไม่ระบุงาน'}" พิมพ์ไปแล้ว ${used} ใบ${limits.perEvent ? ` จาก ${limits.perEvent}` : ''}` : `"${activeEventName ?? 'No event'}" has printed ${used}${limits.perEvent ? ` of ${limits.perEvent}` : ''}.`}</small>
-    {used > 0 && <button className="camera-secondary" onClick={() => { resetEventPrints(activeEventId); setUsed(0); }}>{th ? 'เริ่มนับใหม่สำหรับงานนี้' : 'Reset the count for this event'}</button>}
+    <div className="print-limits-used"><small>{th ? `งาน "${activeEventName ?? 'ไม่ระบุงาน'}" พิมพ์ไปแล้ว ${used} ใบ${limits.perEvent ? ` จาก ${limits.perEvent}` : ''}` : `"${activeEventName ?? 'No event'}" has printed ${used}${limits.perEvent ? ` of ${limits.perEvent}` : ''}.`}</small>
+    {used > 0 && <button className="camera-secondary" onClick={() => { resetEventPrints(activeEventId); setUsed(0); }}>{th ? 'เริ่มนับใหม่สำหรับงานนี้' : 'Reset the count for this event'}</button>}</div>
   </div></section>;
 }
 
