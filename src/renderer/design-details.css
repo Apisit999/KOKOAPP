@@ -710,11 +710,12 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
   .template-studio { grid-template-columns: 1fr; }
   .template-studio > .template-controls { position: static; max-height: none; grid-template-columns: 1fr; }
 }
-/* Below the sticky event tabs (about 56 px), and the actions as a compact 2-column block. */
+/* Below the sticky event tabs (about 56 px). Actions as wrapping rows sized to their words (a fixed 2-column grid
+   broke "บันทึกเป็นเทมเพลตใหม่" over two lines); export always takes a row of its own. */
 .template-library, .template-studio > .template-controls { top: 64px; max-height: calc(100vh - 76px); }
-.template-studio > .template-controls > .template-actions { display: grid; grid-template-columns: 1fr 1fr; }
-.template-studio > .template-controls > .template-actions button { width: 100%; min-height: 40px; }
-.template-studio > .template-controls > .template-actions .primary { grid-column: 1 / -1; }
+.template-studio > .template-controls > .template-actions { display: flex; flex-wrap: wrap; }
+.template-studio > .template-controls > .template-actions button { flex: 1 1 auto; width: auto; min-height: 40px; padding-inline: 14px; white-space: nowrap; }
+.template-studio > .template-controls > .template-actions .primary { flex-basis: 100%; }
 .event-section-title { margin: 22px 0 4px; font-size: var(--fs-lg, 1.1rem); }
 
 /* U2 event page: sections left, guest preview right, status lights in the hero */

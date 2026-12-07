@@ -230,3 +230,5 @@
 /* print options: a checkbox label was a grid, so "แนวนอน" stood on one line and its box alone, centred, on the next */
 .print-options label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 10px }
 .print-options label:has(> input[type="checkbox"]) > input { order: -1; margin: 0 }
+/* guest review: the QR card stretched across the whole screen on wide displays */
+.photo-cloud-share .private-album-qr { width: fit-content; max-width: 100%; justify-self: center; margin-inline: auto; padding-inline: 24px }
