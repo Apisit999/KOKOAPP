@@ -2,6 +2,7 @@ import { type CameraStatus } from './camera/camera-adapter';
 import { useEffect, useState } from 'react';
 import type { SlideshowSettings } from '../shared/contract';
 import { Icon } from './icons';
+import { Explain } from './ui-common';
 
 export function cameraReadinessText(status: CameraStatus, th: boolean) {
   if (status === 'ready') return th ? 'กล้องพร้อมใช้งาน' : 'Camera is ready.';
@@ -62,7 +63,7 @@ export function SlideshowSettingsBlock({ th }: { th: boolean }) {
   if (!value) return error ? <p role="alert">{error}</p> : null;
   return <div className="slideshow-settings">
     <h2>{th ? 'สไลด์โชว์รูปล่าสุด' : 'Live slideshow'}</h2>
-    <p>{th ? 'เมื่อไม่มีคนถ่ายนาน 20 วินาที จอแขกจะเล่นรูปที่ถ่ายเสร็จและยืนยันแล้วของงานนี้ รอบที่ถ่ายใหม่หรือยกเลิกจะไม่ขึ้น ปิดอยู่เป็นค่าเริ่มต้น' : 'After 20 seconds without anyone using the booth, the guest display plays the confirmed rounds of this event. Retaken and cancelled rounds never show. Off by default.'}</p>
+    <Explain th={th} text={th ? 'จอแขกเล่นรูปของงานนี้ เมื่อไม่มีคนถ่ายนาน 20 วินาที' : 'The guest display plays this event\'s photos after 20 seconds without a guest.'} more={th ? 'แสดงเฉพาะรอบที่ถ่ายเสร็จและยืนยันแล้ว รอบที่ถ่ายใหม่หรือยกเลิกจะไม่ขึ้น ปิดอยู่เป็นค่าเริ่มต้น' : 'Only confirmed rounds show; retaken and cancelled rounds never do. Off by default.'} />
     <label className="audio-toggle"><input type="checkbox" checked={value.enabled} onChange={event => void save({ ...value, enabled: event.target.checked })} /><small>{value.enabled ? (th ? 'เปิดสไลด์โชว์' : 'Slideshow is on') : (th ? 'ปิดสไลด์โชว์' : 'Slideshow is off')}</small></label>
     <div className="setting-row"><span>{th ? 'เวลาต่อรูป' : 'Seconds per picture'}</span><div className="segmented-control" role="group" aria-label={th ? 'เวลาต่อรูป' : 'Seconds per picture'}>{([4, 6, 10] as const).map(seconds => <button key={seconds} type="button" className={value.secondsPerSlide === seconds ? 'selected' : ''} aria-pressed={value.secondsPerSlide === seconds} disabled={!value.enabled} onClick={() => void save({ ...value, secondsPerSlide: seconds })}>{seconds}s</button>)}</div></div>
     <div className="setting-row"><span>{th ? 'จำนวนรูปล่าสุดที่วน' : 'Latest pictures to loop'}</span><div className="segmented-control" role="group" aria-label={th ? 'จำนวนรูปล่าสุดที่วน' : 'Latest pictures to loop'}>{([20, 50, 100] as const).map(limit => <button key={limit} type="button" className={value.limit === limit ? 'selected' : ''} aria-pressed={value.limit === limit} disabled={!value.enabled} onClick={() => void save({ ...value, limit })}>{limit}</button>)}</div></div>

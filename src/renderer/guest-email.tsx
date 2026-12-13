@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Explain } from './ui-common';
 
 /** Per event (see event-profile.ts): whether guests may type an email address at the booth to get their round's link. */
 export const GUEST_EMAIL_KEY = 'koko.guest-email.v1';
@@ -12,9 +13,7 @@ export function loadGuestEmail(): GuestEmailSettings {
 export function GuestEmailSettingsSection({ th }: { th: boolean }) {
   const [settings, setSettings] = useState(loadGuestEmail);
   const save = (next: GuestEmailSettings) => { setSettings(next); localStorage.setItem(GUEST_EMAIL_KEY, JSON.stringify(next)); };
-  return <section className="storage-settings guest-email-settings"><div><strong>{th ? 'ส่งรูปทางอีเมล' : 'Email the photos'}</strong><p>{th
-      ? 'แขกกรอกอีเมลที่หน้าจอบูธ (มีแป้นพิมพ์บนจอ) แล้วได้ลิงก์รูปของรอบนั้นทางอีเมล ต้องใช้แพ็กเกจที่มีคลาวด์ ถ้าเน็ตหลุด โปรแกรมจะจำอีเมลไว้แล้วส่งเองเมื่ออัปโหลดรูปครบ รอบละไม่เกิน 5 อีเมล และไม่เก็บอีเมลไว้หลังส่ง'
-      : 'Guests type their email on the booth screen (on-screen keyboard) and get the link to their round by email. Needs a plan with the cloud. When the internet is down, the address waits on this computer and the email goes out once the photos are uploaded. Up to 5 addresses per round; addresses are not kept after sending.'}</p></div>
+  return <section className="storage-settings guest-email-settings"><div><strong>{th ? 'ส่งรูปทางอีเมล' : 'Email the photos'}</strong><Explain th={th} text={th ? 'แขกใส่อีเมลที่จอบูธ แล้วได้ลิงก์รูปของรอบนั้นทางอีเมล' : 'Guests type their email on the booth and get a link to their round.'} more={th ? 'ต้องใช้แพ็กเกจที่มีคลาวด์ มีแป้นพิมพ์บนจอ ถ้าเน็ตหลุด โปรแกรมจะจำอีเมลไว้แล้วส่งเองเมื่ออัปโหลดรูปครบ รอบละไม่เกิน 5 อีเมล และไม่เก็บอีเมลไว้หลังส่ง' : 'Needs a plan with the cloud. On-screen keyboard. When the internet is down, the address waits on this computer and the email goes out once the photos are uploaded. Up to 5 addresses per round; addresses are not kept after sending.'} /></div>
     <label className="audio-toggle"><input type="checkbox" checked={settings.enabled} onChange={event => save({ enabled: event.target.checked })} /> <span>{settings.enabled ? (th ? 'เปิดอยู่' : 'On') : (th ? 'ปิดอยู่' : 'Off')}</span></label>
   </section>;
 }

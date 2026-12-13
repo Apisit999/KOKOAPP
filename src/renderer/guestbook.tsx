@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cameraManager } from './ui-common';
+import { cameraManager, Explain } from './ui-common';
 import { speakLine, loadVoice } from './voice-prompts';
 
 /** Per event (see event-profile.ts): the video guestbook button on the guest screen, its question and length. */
@@ -21,9 +21,7 @@ export function GuestbookSettingsSection({ th, eventId }: { th: boolean; eventId
   useEffect(() => { void window.koko.countGuestbookMessages(eventId).then(setCount).catch(() => setCount(null)); }, [eventId]);
   const save = (next: GuestbookSettings) => { setSettings(next); localStorage.setItem(GUESTBOOK_KEY, JSON.stringify(next)); };
   return <section className="storage-settings guestbook-settings">
-    <div><strong>{th ? 'วิดีโอเกสต์บุ๊ก (ฝากคำอวยพร)' : 'Video guestbook'}</strong><p>{th
-      ? 'จอแขกมีปุ่ม "ฝากคำอวยพร" ให้แขกอัดวิดีโอพร้อมเสียงถึงเจ้าภาพ ไฟล์อยู่ในโฟลเดอร์ภาพ → Guestbook → ชื่องาน ส่งต่อให้เจ้าภาพได้ทั้งโฟลเดอร์ ใช้กล้องสดของบูธและไมโครโฟนของเครื่อง'
-      : 'The guest screen gets a "Leave a message" button: guests record a video with sound for the hosts. Files go to the photo folder → Guestbook → event name, ready to hand over. Uses the booth\'s live camera and the computer\'s microphone.'}</p>
+    <div><strong>{th ? 'วิดีโอเกสต์บุ๊ก (ฝากคำอวยพร)' : 'Video guestbook'}</strong><Explain th={th} text={th ? 'แขกกดปุ่ม "ฝากคำอวยพร" แล้วอัดวิดีโอถึงเจ้าภาพได้' : 'Guests tap "Leave a message" and record a video for the hosts.'} more={th ? 'ไฟล์อยู่ในโฟลเดอร์ภาพ → Guestbook → ชื่องาน ส่งต่อให้เจ้าภาพได้ทั้งโฟลเดอร์ ใช้กล้องสดของบูธและไมโครโฟนของเครื่อง' : 'Files go to the photo folder → Guestbook → event name, ready to hand over. Uses the booth\'s live camera and the computer\'s microphone.'} />
       {count !== null && <p className="guestbook-count">{th ? `งานนี้มีคำอวยพรแล้ว ${count} คลิป` : `${count} message(s) for this event so far`} <button type="button" className="text-link" onClick={() => void window.koko.openGuestbookFolder(eventId).catch(() => setError(th ? 'เปิดโฟลเดอร์ไม่ได้ ตรวจว่าเลือกโฟลเดอร์เก็บภาพแล้ว' : 'Could not open the folder. Check the photo folder is set.'))}>{th ? 'เปิดโฟลเดอร์' : 'Open folder'}</button></p>}
       {error && <p className="voice-warning" role="alert">{error}</p>}
     </div>

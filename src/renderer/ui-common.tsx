@@ -25,3 +25,16 @@ export function PhotoThumb({ photo, className = '' }: { photo: PhotoRecord; clas
   return url ? <img className={className} src={url} alt="" /> : <span className={`${className} photo-placeholder-mark`}>▧</span>;
 }
 
+
+/**
+ * A setting's explanation kept short: the main sentence always shows, the details open with an inline "อ่านเพิ่ม".
+ * Renders the same <p> (or <small>) the card used before, so its styling does not change.
+ */
+export function Explain({ th, text, more, as = 'p', className }: { th: boolean; text: string; more: string; as?: 'p' | 'small'; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const Tag = as;
+  return <Tag className={className}>{text}{' '}
+    {open && <span className="explain-more">{more}{' '}</span>}
+    <button type="button" className="explain-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? (th ? 'ย่อ' : 'Less') : (th ? 'อ่านเพิ่ม' : 'More')}</button>
+  </Tag>;
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Explain } from './ui-common';
 
 /**
  * Touch screens. "Auto" turns touch mode on when the computer reports a touch screen; the owner can force it on or off.
@@ -44,8 +45,7 @@ export function TouchSettingControl({ th }: { th: boolean }) {
   const choose = (next: TouchSetting) => { setTouchSetting(next); setValue(next); };
   return <div className="touch-row">
     <span className="touch-row-text"><b>{th ? 'จอสัมผัส' : 'Touch screen'}</b>
-      <small>{detected ? (th ? 'พบจอสัมผัสในเครื่องนี้' : 'This computer has a touch screen.') : (th ? 'ไม่พบจอสัมผัสในเครื่องนี้' : 'No touch screen found on this computer.')}{' '}
-        {th ? 'อัตโนมัติ: ปุ่มใหญ่เฉพาะหน้าที่แขกใช้ (โหมดแขก หน้าถ่ายหน้างาน) · เปิด: ปุ่มใหญ่ทุกหน้า มีแป้นตัวเลขบนจอ และกันการซูมหรือกดค้างโดยไม่ตั้งใจ' : "Automatic: big touch layout only on guest screens (guest mode, on-site shoot). On: every screen, with an on-screen number pad and no accidental zoom or long-press menus."}</small></span>
+      <Explain th={th} as="small" text={detected ? (th ? 'พบจอสัมผัสในเครื่องนี้' : 'This computer has a touch screen.') : (th ? 'ไม่พบจอสัมผัสในเครื่องนี้' : 'No touch screen found on this computer.')} more={th ? 'อัตโนมัติ: ปุ่มใหญ่เฉพาะหน้าที่แขกใช้ (โหมดแขก หน้าถ่ายหน้างาน) · เปิด: ปุ่มใหญ่ทุกหน้า มีแป้นตัวเลขบนจอ และกันการซูมหรือกดค้างโดยไม่ตั้งใจ' : 'Automatic: big touch layout only on guest screens (guest mode, on-site shoot). On: every screen, with an on-screen number pad and no accidental zoom or long-press menus.'} /></span>
     <div className="touch-choice" role="radiogroup" aria-label={th ? 'โหมดจอสัมผัส' : 'Touch mode'}>
       {(['auto', 'on', 'off'] as const).map(option => <button key={option} role="radio" aria-checked={value === option} className={value === option ? 'selected' : ''} onClick={() => choose(option)}>
         {option === 'auto' ? (th ? 'อัตโนมัติ' : 'Automatic') : option === 'on' ? (th ? 'เปิด' : 'On') : (th ? 'ปิด' : 'Off')}</button>)}

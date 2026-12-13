@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GUEST_FORM_KEY, answersCsv, missingAnswers, normalizeGuestForm, type GuestAnswers, type GuestFormSettings, type GuestQuestion } from '../shared/guest-form';
+import { Explain } from './ui-common';
 
 export const loadGuestForm = (): GuestFormSettings => { try { return normalizeGuestForm(JSON.parse(localStorage.getItem(GUEST_FORM_KEY) ?? 'null')); } catch { return normalizeGuestForm(null); } };
 export const saveGuestForm = (value: GuestFormSettings) => localStorage.setItem(GUEST_FORM_KEY, JSON.stringify(normalizeGuestForm(value)));
@@ -68,7 +69,7 @@ export function GuestFormSettingsSection({ th, onMessage }: { th: boolean; onMes
     onMessage(th ? `ส่งออกคำตอบ ${rows.length} รอบ` : `Exported answers from ${rows.length} rounds.`);
   }
   return <section className="storage-settings"><div><strong>{th ? 'แบบฟอร์มก่อนถ่าย (โหมดแขก และ ถ่ายหน้างาน)' : 'Form before the round (guest mode and on-site shoot)'}</strong>
-    <p>{th ? 'ให้แขกกดยอมรับข้อตกลง/PDPA ตอบคำถามสั้นๆ และเซ็นชื่อก่อนเริ่มถ่าย คำตอบเก็บกับรอบถ่าย ส่งออกเป็น CSV ได้ ลบรอบแล้วคำตอบหายด้วย' : 'Guests accept an agreement / PDPA consent, answer short questions and sign before the round. Answers stay with the round, export as CSV and are deleted with the round.'}</p>
+    <Explain th={th} text={th ? 'ให้แขกยอมรับ PDPA ตอบคำถาม และเซ็นชื่อก่อนถ่าย' : 'Guests accept PDPA consent, answer questions and sign before shooting.'} more={th ? 'คำตอบเก็บกับรอบถ่าย ส่งออกเป็น CSV ได้ ลบรอบแล้วคำตอบหายด้วย' : 'Answers stay with the round, export as CSV and are deleted with the round.'} />
     <label className="audio-toggle"><input type="checkbox" checked={form.enabled} onChange={event => save({ ...form, enabled: event.target.checked })} /> <span>{th ? 'เปิดแบบฟอร์มก่อนถ่าย' : 'Show the form before each round'}</span></label>
     {form.enabled && <>
       <label>{th ? 'ข้อความข้อตกลง (เว้นว่าง = ไม่มี)' : 'Agreement text (empty = none)'}<textarea rows={3} maxLength={600} value={form.agreement} onChange={event => save({ ...form, agreement: event.target.value })} /></label>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Explain } from './ui-common';
 
 /** Per event (see event-profile.ts): guests may draw and add stickers on their picture before it prints. */
 export const DECORATE_KEY = 'koko.guest-decorate.v1';
@@ -6,9 +7,7 @@ export const loadDecorate = (): { enabled: boolean } => { try { return { enabled
 
 export function DecorateSettingsSection({ th }: { th: boolean }) {
   const [enabled, setEnabled] = useState(() => loadDecorate().enabled);
-  return <section className="storage-settings"><div><strong>{th ? 'ให้แขกวาดและติดสติกเกอร์บนรูป' : 'Guests draw and add stickers'}</strong><p>{th
-    ? 'หลังถ่ายเสร็จ แขกกด "ตกแต่งรูป" เพื่อวาดด้วยนิ้วและแปะสติกเกอร์ก่อนพิมพ์ รูปที่พิมพ์และรูปใน QR จะเป็นแบบที่ตกแต่งแล้ว ส่วนรูปต้นฉบับยังเก็บไว้ครบ ใช้กับเทมเพลตภาพนิ่ง'
-    : 'After the round, guests tap "Decorate" to draw with a finger and add stickers before printing. The print and the QR page get the decorated picture; the originals are kept. Still-photo templates only.'}</p></div>
+  return <section className="storage-settings"><div><strong>{th ? 'ให้แขกวาดและติดสติกเกอร์บนรูป' : 'Guests draw and add stickers'}</strong><Explain th={th} text={th ? 'แขกวาดด้วยนิ้วและแปะสติกเกอร์บนรูปได้ก่อนพิมพ์' : 'Guests draw with a finger and add stickers before printing.'} more={th ? 'แขกกด "ตกแต่งรูป" หลังถ่ายเสร็จ รูปที่พิมพ์และรูปใน QR จะเป็นแบบที่ตกแต่งแล้ว ส่วนรูปต้นฉบับยังเก็บไว้ครบ ใช้กับเทมเพลตภาพนิ่ง' : 'They tap "Decorate" after the round. The print and the QR page get the decorated picture; the originals are kept. Still-photo templates only.'} /></div>
     <label className="audio-toggle"><input type="checkbox" checked={enabled} onChange={event => { setEnabled(event.target.checked); localStorage.setItem(DECORATE_KEY, JSON.stringify({ enabled: event.target.checked })); }} /> <span>{enabled ? (th ? 'เปิดอยู่' : 'On') : (th ? 'ปิดอยู่' : 'Off')}</span></label></section>;
 }
 

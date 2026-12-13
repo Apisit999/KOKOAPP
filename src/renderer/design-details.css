@@ -1018,3 +1018,35 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .machine-printer-list { display:grid; gap:6px; margin:10px 0; padding:0; list-style:none }
 .machine-printer-list li { display:grid; gap:2px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--raised) }
 .machine-printer-list small { color:var(--text-dim) }
+
+/* UI review 2026-12-13 (set B) */
+/* setup checklist on the event page: every step with ✓ or its number, the next one highlighted */
+.event-steps { margin: 18px 0 4px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel) }
+.event-steps h2 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; font-size: var(--fs-lg) }
+.event-steps h2 span { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 500 }
+.event-steps ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none }
+.event-steps li { display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 11px }
+.event-steps li.next { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-halo, rgba(138,100,32,.1)) }
+.event-steps li.done { background: var(--raised) }
+.event-step-mark { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; font-weight: 700; font-size: var(--fs-sm) }
+.event-steps li.done .event-step-mark { border-color: #2f8a4e; background: #2f8a4e; color: #fff }
+.event-steps li.next .event-step-mark { border-color: var(--gold); color: var(--gold) }
+.event-step-text { display: grid; flex: 1; gap: 2px; min-width: 0 }
+.event-step-text b { font-size: var(--fs-md); line-height: 1.3 }
+.event-step-text small { color: var(--text-dim); font-size: var(--fs-xs) }
+.event-steps li.done .event-step-text b { color: var(--text-dim); font-weight: 600 }
+.event-steps li button { flex: none; min-height: 40px; padding: 0 14px; white-space: nowrap }
+/* long explanations: the main sentence, then an inline "อ่านเพิ่ม" */
+.explain-toggle { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.explain-more { color: inherit }
+/* guest gallery: the internet address and link lifetime sit under "ตั้งค่าขั้นสูง" */
+/* step cards: number + text on top, the button underneath, so names never wrap word by word */
+.event-steps li { display: grid; grid-template-columns: auto 1fr; align-items: start; row-gap: 10px }
+.event-steps li button { grid-column: 1 / -1; justify-self: start }
+.event-steps li.done { align-items: center }
+.inline-advanced { margin: 6px 0; padding: 6px 12px; border: 1px dashed var(--border); border-radius: 9px }
+.inline-advanced > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; list-style: none; color: var(--text-soft); font-size: var(--fs-sm); font-weight: 600; cursor: pointer }
+.inline-advanced > summary::-webkit-details-marker { display: none }
+.inline-advanced > summary::before { content: '＋'; color: var(--gold) }
+.inline-advanced[open] > summary::before { content: '－' }
+.inline-advanced label { display: grid; gap: 4px; margin: 6px 0 8px; font-size: 13px }

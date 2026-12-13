@@ -66,11 +66,20 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
         <button className="camera-secondary" onClick={onTestCapture}><Icon name="camera" size={16} />{th ? 'ทดสอบกล้อง' : 'Test camera'}</button>
         <button className="camera-secondary" onClick={onShoot}><Icon name="camera" size={16} />{th ? 'ถ่ายโดยช่างภาพ' : 'Photographer mode'}</button>
         {blocker
-          ? <button className="primary start-booth not-ready" onClick={blocker.onClick}><span className="start-booth-main">{th ? 'ยังเริ่มบูธไม่ได้' : 'Not ready yet'}</span><small>{blocker.title}: {blocker.action} →</small></button>
+          ? <button className="primary start-booth not-ready" onClick={blocker.onClick}><span className="start-booth-main">{th ? 'ยังเริ่มบูธไม่ได้' : 'Not ready yet'}</span><small>{th ? `เหลือ ${missing.length} ขั้น ดูด้านล่าง` : `${missing.length} step(s) left, see below`}</small></button>
           : <button className="primary start-booth" onClick={onStartBooth}><span aria-hidden="true">▶</span>{th ? 'เริ่มบูธ' : 'Start booth'}</button>}
       </div>
     </header>
-    {missing.length > 0 && <div className="event-readiness" role="status"><strong>{th ? `ยังไม่พร้อม ${missing.length} ข้อ` : `${missing.length} thing(s) to fix`}</strong>{missing.map(item => <button key={item.title} type="button" onClick={item.onClick}>{item.title}: {item.action} →</button>)}</div>}
+    {/* Setup checklist: every step with a ✓ or its number, so a first-time owner sees what is done and what is next.
+        It goes away once nothing is missing; then the start button turns gold. */}
+    {missing.length > 0 && <section className="event-steps" aria-labelledby="event-steps-title">
+      <h2 id="event-steps-title">{th ? 'เตรียมบูธให้พร้อม' : 'Get the booth ready'} <span>{th ? `พร้อมแล้ว ${readiness.length - missing.length} จาก ${readiness.length}` : `${readiness.length - missing.length} of ${readiness.length} done`}</span></h2>
+      <ol>{readiness.map((item, index) => <li key={item.title} className={item.state === 'todo' ? (item === missing[0] ? 'todo next' : 'todo') : 'done'}>
+        <span className="event-step-mark" aria-hidden="true">{item.state === 'todo' ? index + 1 : '✓'}</span>
+        <span className="event-step-text"><b>{item.title}</b><small>{item.state === 'todo' ? (item.blocking ? (th ? 'ต้องทำก่อนเริ่มบูธ' : 'Needed to start') : (th ? 'แนะนำ' : 'Recommended')) : (th ? 'เรียบร้อย' : 'Done')}</small></span>
+        {item.state === 'todo' && <button type="button" className={item === missing[0] ? 'primary' : 'camera-secondary'} onClick={item.onClick}>{item.action}</button>}
+      </li>)}</ol>
+    </section>}
     <div className={`event-body ${showPreview ? 'with-preview' : ''}`}>
       <nav className="event-sections" role="tablist" aria-orientation="vertical" aria-label={th ? 'ตั้งค่าของงานนี้' : 'This event’s settings'}>
         {EVENT_TABS.map(item => <button key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'selected' : ''} onClick={() => onTab(item.id)}><span>{th ? item.th : item.en}</span><small>{th ? item.hint.th : item.hint.en}</small></button>)}

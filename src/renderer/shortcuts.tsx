@@ -1,3 +1,4 @@
+import { Explain } from './ui-common';
 /**
  * Keyboard shortcuts, including the keys that booth hardware sends:
  * - USB arcade buttons / foot pedals are usually programmed as Space or Enter (Sparkbooth, Make "DIY photobooth" button).
@@ -42,7 +43,7 @@ export function ShortcutList({ th }: { th: boolean }) {
   return <div className="shortcut-list">
     {section(th ? 'ตอนแขกถ่ายรูป' : 'While guests shoot', GUEST_ROWS)}
     {section(th ? 'หน้าพนักงาน' : 'Operator', OPERATOR_ROWS)}
-    <p className="muted">{th ? 'ปุ่มกด USB หรือรีโมตส่วนใหญ่ตั้งมาเป็น Space, Enter หรือ Page Down อยู่แล้ว เสียบแล้วใช้ได้เลย ถ้าปุ่มของคุณส่งปุ่มอื่น ให้ตั้งในโปรแกรมของปุ่มนั้นเป็น Space' : 'Most USB buttons and remotes already send Space, Enter or Page Down and work as soon as they are plugged in. If yours sends another key, set it to Space in the button’s own utility.'}</p>
+    <Explain th={th} className="muted" text={th ? 'ปุ่มกด USB และรีโมตส่วนใหญ่เสียบแล้วใช้ได้เลย' : 'Most USB buttons and remotes work as soon as they are plugged in.'} more={th ? 'ปุ่มส่วนใหญ่ตั้งมาเป็น Space, Enter หรือ Page Down อยู่แล้ว ถ้าปุ่มของคุณส่งปุ่มอื่น ให้ตั้งในโปรแกรมของปุ่มนั้นเป็น Space' : 'They already send Space, Enter or Page Down. If yours sends another key, set it to Space in the button\'s own utility.'} />
   </div>;
 }
 

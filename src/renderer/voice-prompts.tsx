@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Explain } from './ui-common';
 
 /**
  * Spoken guidance for guests (countdown numbers, "next photo", "done, scan the QR"), like dslrBooth's sound prompts.
@@ -172,9 +173,7 @@ export function VoiceSettingsSection({ th }: { th: boolean }) {
     <button type="button" className="camera-secondary" onClick={() => play(key, settings.texts[key].replace('{n}', '2'))}>{th ? '▶ ฟัง' : '▶ Play'}</button>
     <ClipControls th={th} clip={settings.clips[key]} onClip={id => setClip(key, id)} onError={setError} /></div>;
   return <section className="storage-settings voice-settings">
-    <div><strong>{th ? 'เสียงนำแขก' : 'Voice guide'}</strong><p>{th
-      ? 'บูธพูดบอกแขก: นับ 3-2-1 ก่อนถ่าย บอกภาพถัดไป และบอกให้สแกน QR ตอนจบ อัดเสียงตัวเองทีละประโยคได้ (ฟังเป็นธรรมชาติกว่า) ประโยคที่ไม่ได้อัดจะใช้เสียงอ่านของเครื่อง'
-      : 'The booth talks guests through the round: counts 3-2-1, announces the next photo and says to scan the QR at the end. Record your own voice for each line (sounds more natural); lines without a recording use the computer\'s voice.'}</p>
+    <div><strong>{th ? 'เสียงนำแขก' : 'Voice guide'}</strong><Explain th={th} text={th ? 'บูธพูดนำแขก: นับ 3-2-1 บอกภาพถัดไป และบอกให้สแกน QR' : 'The booth talks guests through the round: 3-2-1, next photo, scan the QR.'} more={th ? 'อัดเสียงตัวเองทีละประโยคได้ (ฟังเป็นธรรมชาติกว่า) ประโยคที่ไม่ได้อัดจะใช้เสียงอ่านของเครื่อง' : 'Record your own voice for each line (sounds more natural); lines without a recording use the computer\'s voice.'} />
       {settings.enabled && !thai && !allRecorded && <p className="voice-warning" role="note">{th
         ? `เครื่องนี้ยังไม่มีเสียงอ่านภาษาไทย ประโยคที่ไม่ได้อัดจะออกเสียงไม่ถูก แนะนำให้อัดเสียงเองทุกประโยค${window.koko.isMacOS ? ' หรือเพิ่มเสียง Thai (Kanya) ที่ System Settings → Accessibility → Spoken Content' : ''}`
         : `This computer has no Thai reading voice, so lines without a recording will not sound right. Record each line yourself${window.koko.isMacOS ? ', or add the Thai (Kanya) voice in System Settings → Accessibility → Spoken Content' : ''}.`}</p>}

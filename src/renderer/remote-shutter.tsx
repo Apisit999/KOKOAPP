@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Explain } from './ui-common';
 
 /**
  * Real camera shutter through digiCamControl. When on, a round with the external camera counts down on screen and
@@ -47,9 +48,7 @@ export function RemoteShutterSettingsSection({ th, onMessage }: { th: boolean; o
     <button type="button" className="camera-secondary" disabled={testing} onClick={() => void test()}>{testing ? (th ? 'กำลังทดสอบ…' : 'Testing…') : (th ? 'ทดสอบถ่าย 1 รูป' : 'Test: take 1 photo')}</button>
   </div></section>;
   return <section className="storage-settings"><div><strong>{th ? 'กดชัตเตอร์กล้องจริงอัตโนมัติ (digiCamControl)' : 'Automatic camera shutter (digiCamControl)'}</strong>
-    <p>{th
-      ? 'สำหรับโหมดกล้องภายนอก: โปรแกรมนับถอยหลังบนจอแล้วกดชัตเตอร์กล้องให้เอง รองรับ Canon, Nikon, Sony ผ่าน digiCamControl (ฟรี) ในเครื่องนี้'
-      : 'For the external camera mode: Keepsake counts down on screen and presses the camera shutter itself. Works with Canon, Nikon and Sony through digiCamControl (free) on this computer.'}</p>
+    <Explain th={th} text={th ? 'โปรแกรมนับถอยหลังแล้วกดชัตเตอร์กล้องให้เอง ผ่าน digiCamControl (ฟรี)' : 'Keepsake counts down and presses the camera shutter itself, through digiCamControl (free).'} more={th ? 'ใช้กับโหมดกล้องภายนอก รองรับ Canon, Nikon, Sony ที่ต่อกับเครื่องนี้ ทำตามขั้นตอนด้านล่าง' : 'For the external camera mode. Works with Canon, Nikon and Sony on this computer; follow the steps below.'} />
     <ol>
       <li>{th ? 'ติดตั้งและเปิด digiCamControl ต่อกล้องด้วยสาย USB' : 'Install and open digiCamControl, connect the camera by USB.'}</li>
       <li>{th ? 'ใน digiCamControl: Settings → Webserver → เปิด "Use web server" (พอร์ต 5513)' : 'In digiCamControl: Settings → Webserver → turn on "Use web server" (port 5513).'}</li>
