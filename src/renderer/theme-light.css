@@ -22,8 +22,9 @@
   --gold-highlight: #f3e4c0;
   --gold-sheen: rgba(138,100,32,.08);
   --gold-halo: rgba(138,100,32,.10);
-  --accent-fill: #b8862f;
-  --accent-fill-hover: #a5762a;
+  /* filled buttons: white text on this bronze is 4.8:1 (was #b8862f, 3.2:1) */
+  --accent-fill: #96691d;
+  --accent-fill-hover: #82591a;
   --accent-soft: #f6ecd6;
   /* status */
   --green: #2e7a4b;
@@ -141,7 +142,7 @@
 .wizard-steps li { display: flex; align-items: center; gap: 8px; color: #6b655b; font-size: 14px; font-weight: 500 }
 .wizard-steps li + li::before { content: ''; width: 28px; height: 1px; background: #d6cdbd }
 .wizard-steps b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #d6cdbd; font-size: 13px }
-.wizard-steps li.done b, .wizard-steps li.current b { background: #b8862f; border-color: #b8862f; color: #fff }
+.wizard-steps li.done b, .wizard-steps li.current b { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff }
 .wizard-steps li.current { color: #1c1a17; font-weight: 600 }
 .wizard-body { overflow: auto; padding: 24px 28px }
 .wizard-body label { display: grid; gap: 8px; margin-bottom: 18px; font-size: 15px; font-weight: 600; color: #1c1a17 }
@@ -151,7 +152,7 @@
 .wizard-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
 .wizard-choice { display: grid; gap: 0; overflow: hidden; padding: 0; text-align: left; background: #fff; border: 2px solid #e2dbcf; border-radius: 14px; cursor: pointer; color: #1c1a17; font-family: var(--font-ui) }
 .wizard-choice:hover { border-color: #cdb98f }
-.wizard-choice[aria-checked="true"] { border-color: #b8862f; box-shadow: 0 0 0 3px #f3e4c0 }
+.wizard-choice[aria-checked="true"] { border-color: var(--accent-fill); box-shadow: 0 0 0 3px #f3e4c0 }
 .wizard-swatch { display: grid; place-items: center; aspect-ratio: 4 / 3; font: 600 22px/1.1 var(--font-heading); text-align: center; padding: 10px }
 .wizard-choice span { display: block; padding: 10px 12px 2px; font-size: 16px; font-weight: 600 }
 .wizard-choice small { display: block; padding: 0 12px 12px; color: #6b655b; font-size: 13px }
@@ -162,7 +163,7 @@
 .wizard-foot { display: flex; justify-content: space-between; gap: 12px; padding: 16px 28px; border-top: 1px solid #ece6db; background: #fbfaf7 }
 .wizard-foot button { min-height: 46px; padding: 0 22px; border-radius: 10px; font: 600 16px var(--font-ui); cursor: pointer }
 .wizard-foot .ghost { background: transparent; border: 1px solid #d6cdbd; color: #1c1a17 }
-.wizard-foot .go { background: #b8862f; border: 1px solid #b8862f; color: #fff }
+.wizard-foot .go { background: var(--accent-fill); border: 1px solid var(--accent-fill); color: #fff }
 .wizard-foot .go:disabled { background: #d9cdb6; border-color: #d9cdb6; cursor: default }
 .wizard-error { color: #b23b2c; font-size: 15px; margin: 8px 0 0 }
 
@@ -232,3 +233,45 @@
 .print-options label:has(> input[type="checkbox"]) > input { order: -1; margin: 0 }
 /* guest review: the QR card stretched across the whole screen on wide displays */
 .photo-cloud-share .private-album-qr { width: fit-content; max-width: 100%; justify-self: center; margin-inline: auto; padding-inline: 24px }
+
+/* Review 2026-12-13: one place for each status, readable links, one kind of on/off switch. */
+/* status lights moved from the event header to the top bar (every page) */
+.topbar-lights { margin: 0; flex-wrap: nowrap }
+.topbar-lights li { padding: 4px 10px; white-space: nowrap }
+/* the event name is the title and the event switcher: looks like a heading with a ▾ */
+.app .shell .event-hero-title h1 .event-switch select {
+  max-width: 100%; min-height: 0; padding: 0 34px 0 0; border: 0; border-radius: 6px; background-color: transparent;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 14px center, right 8px center; background-size: 6px 6px; background-repeat: no-repeat;
+  color: var(--text); font: inherit; font-size: inherit; line-height: 1.2; cursor: pointer; appearance: none; -webkit-appearance: none }
+.app .shell .event-hero-title h1 .event-switch select:hover { background-color: var(--raised) }
+.app .shell .event-hero-title h1 .event-switch select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.app .shell .event-hero-title h1 .event-switch select option { font-size: 15px; font-weight: 400 }
+/* account page links used the dark theme colour (1.9:1 on white) */
+.app:not(.contrast) .shell .account-links button { border-color: var(--border); background: var(--panel); color: var(--gold); font-weight: 600 }
+.app:not(.contrast) .shell .account-links button:hover { border-color: var(--gold); background: var(--accent-soft) }
+/* machine settings and the voice card used plain checkboxes beside switches elsewhere: same switch everywhere */
+.app:not(.contrast) .shell label.switch:not(.print-options label) input[type="checkbox"],
+.app:not(.contrast) .shell .voice-check input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 26px; margin: 0;
+  border: 1px solid #cfc6b6; border-radius: 999px; background: #e9e3d8; cursor: pointer; transition: background .15s, border-color .15s }
+.app:not(.contrast) .shell label.switch:not(.print-options label) input[type="checkbox"]::after,
+.app:not(.contrast) .shell .voice-check input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s }
+.app:not(.contrast) .shell label.switch:not(.print-options label) input[type="checkbox"]:checked,
+.app:not(.contrast) .shell .voice-check input[type="checkbox"]:checked { background: var(--accent-fill); border-color: var(--accent-fill) }
+.app:not(.contrast) .shell label.switch:not(.print-options label) input[type="checkbox"]:checked::after,
+.app:not(.contrast) .shell .voice-check input[type="checkbox"]:checked::after { transform: translateX(20px) }
+.app:not(.contrast) .shell label.switch:not(.print-options label) input[type="checkbox"]:focus-visible,
+.app:not(.contrast) .shell .voice-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.app .shell .event-hero-title h1 .event-switch select { field-sizing: content }
+/* "not ready" start button: the light theme's .primary fill hid its own look (red outline on a plain card), so it looked clickable */
+.app:not(.contrast) .shell .primary.start-booth.not-ready { background: var(--raised); color: var(--text); border-color: #c2412d; box-shadow: none }
+.app:not(.contrast) .shell .primary.start-booth.not-ready:hover:not(:disabled) { background: #fbe9e4; border-color: #a3341f }
+/* the version line in the sidebar was 4.0:1 */
+.app:not(.contrast) .shell .edition-meta, .app:not(.contrast) .shell .edition-meta small { color: var(--text-dim) }
+/* guest screen preview: the operator theme's paragraph colour (dark) beat the guest screen's own text colour, so the
+   welcome message and logo were dark on black in the preview only (the real guest screen is outside .shell and was fine) */
+.app .shell .gs-mock-box .gs-mock section { color: inherit }
+.app .shell .gs-mock-box .gs-mock .brand-wordmark { color: inherit }

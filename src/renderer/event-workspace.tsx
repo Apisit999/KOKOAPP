@@ -19,16 +19,21 @@ export const EVENT_TABS = [
 ] as const;
 export type EventTab = typeof EVENT_TABS[number]['id'];
 export type StatusLight = { label: string; state: 'good' | 'warn' | 'bad'; detail: string; onClick?: () => void };
+
+/** Camera / printer / online lights: shown once, in the top bar of every page. A light with onClick opens its settings. */
+export function StatusLights({ lights, className = '' }: { lights: StatusLight[]; className?: string }) {
+  return <ul className={`status-lights ${className}`}>{lights.map(light => <li key={light.label} className={light.state} title={light.detail}>{light.onClick ? <button type="button" onClick={light.onClick}><i aria-hidden="true" />{light.label}</button> : <><i aria-hidden="true" />{light.label}</>}<span className="visually-hidden">: {light.detail}</span></li>)}</ul>;
+}
 const PREVIEW_FOR: Record<EventTab, PreviewView | null> = { info: 'welcome', capture: 'welcome', templates: null, screen: null, share: 'share', print: null, form: 'form' };
 
 /**
- * One place per event: settings sections on the left, a sketch of the guest screen on the right, and on top three status
- * lights and one big button that starts the booth (or says what to fix first). The section contents come from the caller,
+ * One place per event: settings sections on the left, a sketch of the guest screen on the right, and on top one big
+ * button that starts the booth (or says what to fix first). The status lights live in the app's top bar. The section contents come from the caller,
  * so every settings block keeps working exactly as it did on the old pages.
  */
-export function EventWorkspace({ th, events, activeEventId, tab, onTab, readiness, lights, template, onRefresh, onMessage, onStartBooth, onShoot, onTestCapture, onAllEvents, children }: {
+export function EventWorkspace({ th, events, activeEventId, tab, onTab, readiness, template, onRefresh, onMessage, onStartBooth, onShoot, onTestCapture, onAllEvents, children }: {
   th: boolean; events: PhotoboothEventWithCount[]; activeEventId: string | null; tab: EventTab; onTab: (tab: EventTab) => void;
-  readiness: ReadinessItem[]; lights: StatusLight[]; template: GuestTemplate | null; onRefresh: () => Promise<void>; onMessage: (value: string) => void;
+  readiness: ReadinessItem[]; template: GuestTemplate | null; onRefresh: () => Promise<void>; onMessage: (value: string) => void;
   onStartBooth: () => void; onShoot: () => void; onTestCapture: () => void; onAllEvents: () => void; children: React.ReactNode;
 }) {
   const active = events.find(item => item.id === activeEventId) ?? null;
@@ -48,15 +53,14 @@ export function EventWorkspace({ th, events, activeEventId, tab, onTab, readines
   return <div className="event-workspace">
     <header className="event-hero">
       <div className="event-hero-title">
-        <label className="event-switch"><span className="visually-hidden">{th ? 'สลับงาน' : 'Switch event'}</span>
+        {/* The event name is the title and the event switcher at once, so it is shown only once. */}
+        <h1><label className="event-switch"><span className="visually-hidden">{th ? 'สลับงาน' : 'Switch event'}</span>
           <select value={active.id} disabled={busy} onChange={event => event.target.value === '__all' ? onAllEvents() : void open(event.target.value)}>
             {events.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             <option value="__all">{th ? 'ดูงานทั้งหมด…' : 'All events…'}</option>
           </select>
-        </label>
-        <h1>{active.name}</h1>
+        </label></h1>
         <small>{active.date || (th ? 'ไม่ระบุวันที่' : 'No date')} · {active.photoCount} {th ? 'ภาพ' : 'photos'}</small>
-        <ul className="status-lights">{lights.map(light => <li key={light.label} className={light.state} title={light.detail}>{light.onClick ? <button type="button" onClick={light.onClick}><i aria-hidden="true" />{light.label}</button> : <><i aria-hidden="true" />{light.label}</>}<span className="visually-hidden">: {light.detail}</span></li>)}</ul>
       </div>
       <div className="event-hero-actions">
         <button className="camera-secondary" onClick={onTestCapture}><Icon name="camera" size={16} />{th ? 'ทดสอบกล้อง' : 'Test camera'}</button>
