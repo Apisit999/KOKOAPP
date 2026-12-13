@@ -112,6 +112,12 @@ test('rate limit answers 429 per client and recovers after the window', async ()
   } finally { await server.stop(); }
 });
 
+test('gallery page has a share-to-LINE link that sends this page through LINE share', () => {
+  const html = galleryPage({ title: 'Wedding', photoCount: 2, expiresAt: 0 }, 'abcdefghijklmnopqrstuvwx');
+  assert.match(html, /<a id="line" href="https:\/\/line\.me\/R\/share">/);
+  assert.match(html, /'https:\/\/line\.me\/R\/share\?text='\+encodeURIComponent\(document\.title\+' '\+location\.href\)/);
+});
+
 test('galleryPage handles a single photo and stop() closes the port', async () => {
   assert.match(galleryPage({ title: '', photoCount: 1, expiresAt: 0 }, 'abcdefghijklmnopqrstuvwx'), /data-i="0"/);
   const { server } = makeServer();
