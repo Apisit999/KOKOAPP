@@ -866,6 +866,9 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 /* U4 welcome screen: same component in guest mode and in the editor's drawing. Sizes use container units so the
    drawing (scaled 1280x720) and a real 1366x768 or 1920x1080 screen keep the same proportions. */
 .guest-welcome-layer { position:fixed; inset:0; z-index:8; container-type:size; background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font) }
+/* Guest language button (ไทย / English): bottom-left, above the welcome and camera screens, under the attract video. */
+.guest-language { position:fixed; left:clamp(12px, 2vmin, 28px); bottom:clamp(12px, 2vmin, 28px); z-index:20; min-height:48px; min-width:112px; padding:0 20px; border:1px solid color-mix(in srgb, var(--g-ink, #f4efe6) 30%, transparent); border-radius:var(--g-radius, 999px); background:color-mix(in srgb, var(--g-panel, #121212) 88%, transparent); color:var(--g-ink, #f4efe6); font:600 clamp(16px, 2.2vmin, 22px)/1 var(--g-body-font, inherit); cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.25) }
+.guest-language:focus-visible { outline:3px solid var(--g-accent, #d8b56a); outline-offset:3px }
 .gs-mock { container-type:size }
 .gs-welcome-screen { position:absolute; inset:0; display:flex; flex-direction:column; padding:2.5cqmin 2.5cqmin; box-sizing:border-box; background:var(--g-bg); color:var(--g-ink); font-family:var(--g-body-font); text-align:center }
 .gs-welcome-screen .gs-brand { flex:none }

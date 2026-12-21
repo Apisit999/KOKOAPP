@@ -184,6 +184,7 @@ export function GuestScreenEditor({ th, eventName, template }: { th: boolean; ev
         </fieldset>
         {screen === 'welcome' && <fieldset><legend>{th ? 'หน้าต้อนรับ' : 'Welcome screen'}</legend>
           <label className="gs-check"><input type="checkbox" checked={value.welcome.enabled} onChange={event => change({ ...value, welcome: { ...value.welcome, enabled: event.target.checked } })} />{th ? 'ให้แขกเห็นหน้าต้อนรับก่อนถ่าย' : 'Show a welcome screen before each round'}</label>
+          <label className="gs-check"><input type="checkbox" checked={value.welcome.languageButton} onChange={event => change({ ...value, welcome: { ...value.welcome, languageButton: event.target.checked } })} />{th ? 'ให้แขกกดเปลี่ยนภาษาได้ (ไทย / English)' : 'Let guests switch language (ไทย / English)'}</label>
           {!value.welcome.enabled && <p className="gs-help">{th ? 'ปิดอยู่: แขกเห็นกล้องและปุ่มถ่ายทันที (แบบเดิม)' : 'Off: guests see the camera and shutter right away (as before).'}</p>}
           {value.welcome.enabled && segmented(th ? 'ตำแหน่งข้อความและปุ่ม' : 'Where the words and button sit', WELCOME_POSITIONS, value.welcome.position, option => th ? POSITION_NAMES[option].th : POSITION_NAMES[option].en, option => change({ ...value, welcome: { ...value.welcome, position: option } }))}
         </fieldset>}

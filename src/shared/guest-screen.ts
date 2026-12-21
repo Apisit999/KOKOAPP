@@ -28,7 +28,8 @@ export type GuestScreenSettings = {
   style: GuestScreenStyle;
   /** Empty text = the built-in wording in the booth's language. */
   /** enabled: guests first see a welcome screen with one big start button (off = straight to the camera, as before). */
-  welcome: { enabled: boolean; title: string; message: string; startLabel: string; position: WelcomePosition; captureLabel: string };
+  /** languageButton: guests see a ไทย / English button and can switch the built-in wording for their round (owner's own texts stay as typed). */
+  welcome: { enabled: boolean; title: string; message: string; startLabel: string; position: WelcomePosition; captureLabel: string; languageButton: boolean };
   /** autoStart: after Start (and the frame choice) the countdown begins by itself; off = guests press the shutter button. */
   capture: { hint: string; autoStart: boolean };
   share: { heading: string; message: string; qrCaption: string; layout: ShareLayout; buttons: ShareButton[] };
@@ -48,7 +49,7 @@ export const TEXT_LIMITS = { title: 80, message: 160, captureLabel: 24, startLab
 /** The look guests had before this editor existed: black, warm gold buttons. */
 export const DEFAULT_GUEST_SCREEN: GuestScreenSettings = {
   style: { background: '#080808', panel: '#121212', ink: '#f4efe6', accent: '#d8b56a', accentInk: '#1c1a17', titleFont: 'app', bodyFont: 'app', buttonShape: 'rounded', showBrand: true },
-  welcome: { enabled: true, title: '', message: '', startLabel: '', position: 'center', captureLabel: '' },
+  welcome: { enabled: true, title: '', message: '', startLabel: '', position: 'center', captureLabel: '', languageButton: true },
   capture: { hint: '', autoStart: true },
   share: { heading: '', message: '', qrCaption: '', layout: 'photo-left', buttons: [
     { id: 'view', visible: true, label: '', icon: '', color: '' }, { id: 'retake', visible: true, label: '', icon: '', color: '' },
@@ -99,7 +100,7 @@ export function normalizeGuestScreen(value: unknown): GuestScreenSettings {
       showBrand: style.showBrand !== false
     },
     welcome: { enabled: welcome.enabled !== false, title: text(welcome.title, TEXT_LIMITS.title), message: text(welcome.message, TEXT_LIMITS.message), startLabel: text(welcome.startLabel, TEXT_LIMITS.startLabel),
-      position: WELCOME_POSITIONS.includes(welcome.position as WelcomePosition) ? welcome.position as WelcomePosition : 'center', captureLabel: text(welcome.captureLabel, TEXT_LIMITS.captureLabel) },
+      position: WELCOME_POSITIONS.includes(welcome.position as WelcomePosition) ? welcome.position as WelcomePosition : 'center', captureLabel: text(welcome.captureLabel, TEXT_LIMITS.captureLabel), languageButton: welcome.languageButton !== false },
     capture: { hint: text(capture.hint, TEXT_LIMITS.hint), autoStart: capture.autoStart !== false },
     share: { heading: text(share.heading, TEXT_LIMITS.heading), message: text(share.message, TEXT_LIMITS.message), qrCaption: text(share.qrCaption, TEXT_LIMITS.qrCaption),
       layout: SHARE_LAYOUTS.includes(share.layout as ShareLayout) ? share.layout as ShareLayout : 'photo-left', buttons }

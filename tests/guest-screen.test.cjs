@@ -108,3 +108,18 @@ test('U3: button pictures and colours are checked', () => {
   assert.equal(words.startLabel, 'แตะเพื่อเริ่มถ่ายรูป');
   assert.equal(words.label('decorate'), 'ตกแต่งรูป');
 });
+
+test('guest language button: on by default and for older saved settings; can be turned off', () => {
+  assert.equal(DEFAULT_GUEST_SCREEN.welcome.languageButton, true);
+  assert.equal(normalizeGuestScreen({ welcome: { title: 'x' } }).welcome.languageButton, true);
+  assert.equal(normalizeGuestScreen({}).welcome.languageButton, true);
+  assert.equal(normalizeGuestScreen({ welcome: { languageButton: false } }).welcome.languageButton, false);
+});
+
+test('the guest can read the built-in words in either language; the owner text stays as typed', () => {
+  const settings = normalizeGuestScreen({ welcome: { title: 'งานแต่งแอน & เบน' } });
+  const th = screenText(settings, true, { eventName: null, photoCount: 1 }), en = screenText(settings, false, { eventName: null, photoCount: 1 });
+  assert.equal(th.title, 'งานแต่งแอน & เบน'); assert.equal(en.title, 'งานแต่งแอน & เบน');
+  assert.equal(th.startLabel, 'แตะเพื่อเริ่มถ่ายรูป'); assert.equal(en.startLabel, 'Tap to start');
+  assert.equal(en.label('done'), 'Done'); assert.equal(th.label('done'), 'เสร็จแล้ว');
+});
