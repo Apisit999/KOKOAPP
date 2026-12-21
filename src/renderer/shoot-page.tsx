@@ -7,6 +7,7 @@ import { AUTO_MODE_KEY, normalizeAutoMode } from '../shared/auto-mode';
 import { cameraManager } from './ui-common';
 import { applyTemplateLook, drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
+import { addFaceProps, startLiveFaceProps } from './camera/face-tracking';
 import { confirmDialog } from './touch';
 import { friendlyErrorText } from './error-text';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
@@ -54,6 +55,13 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   const [share, setShare] = useState<{ url: string; qr: string } | null>(null);
   const [cloud, setCloud] = useState<'idle' | 'uploading' | 'done' | 'offline'>('idle');
   const video = useRef<HTMLVideoElement | null>(null);
+  const propsCanvas = useRef<HTMLCanvasElement | null>(null);
+  // AR face props follow the faces on the live picture while shooting.
+  const livePropKey = step === 'shoot' ? template?.faceProps?.join(',') ?? '' : '';
+  useEffect(() => {
+    if (!livePropKey || !cameraReady || !video.current || !propsCanvas.current) return;
+    return startLiveFaceProps(video.current, propsCanvas.current, livePropKey.split(',') as NonNullable<GuestTemplate['faceProps']>);
+  }, [livePropKey, cameraReady]);
   const shooting = useRef(false);
   /** The guest form (agreement / PDPA, questions, signature) is filled before the frame opens, when the owner turned it on. */
   const [formFor, setFormFor] = useState<GuestTemplate | null>(null);
@@ -153,6 +161,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       let blob = await cameraManager.captureStill(video.current);
       setFlash(true); window.setTimeout(() => setFlash(false), 220);
       if (template.greenScreen) { try { blob = (await swapBackground(blob, template.greenScreen)).blob; } catch { /* keep the original */ } }
+      if (template.faceProps?.length) { try { blob = (await addFaceProps(blob, template.faceProps)).blob; } catch { /* keep the photo without props */ } }
       setReview({ blob, url: URL.createObjectURL(blob) });
     } catch { setTick(null); setMessage(t('ถ่ายไม่สำเร็จ ลองกดถ่ายอีกครั้ง', 'Could not take the photo. Press shoot again.')); }
     finally { shooting.current = false; setSnapping(false); }
@@ -302,6 +311,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
   // Shooting faces the guests: the whole screen is the camera, with only the shutter (or keep / retake after each photo).
   return <section className="shoot-full" aria-label={t('ถ่ายภาพ', 'Shooting')}>
     <video ref={video} className="shoot-video" playsInline muted autoPlay />
+    {livePropKey && <canvas ref={propsCanvas} className="shoot-video face-props-live" aria-hidden="true" />}
     {review && <img className="shoot-review" src={review.url} alt={t('รูปที่เพิ่งถ่าย', 'Photo just taken')} />}
     {tick !== null && <div className="shoot-tick" key={tick}>{tick}</div>}
     {flash && <div className="shoot-flash" />}

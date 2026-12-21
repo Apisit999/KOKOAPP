@@ -56,6 +56,7 @@
     "test:lut-file": "node --test tests/lut-file.test.cjs",
     "test:chroma": "node --test tests/chroma-key.test.cjs",
     "test:ai-background": "node --test tests/person-mask.test.cjs tests/chroma-key.test.cjs",
+    "test:face-props": "node --test tests/face-props.test.cjs",
     "test:gif": "node --test tests/gif-encoder.test.cjs tests/video-store.test.cjs tests/guest-gallery.test.cjs",
     "test:font-store": "node --test tests/font-store.test.cjs",
     "test:error-text": "node --test tests/error-text.test.cjs",
