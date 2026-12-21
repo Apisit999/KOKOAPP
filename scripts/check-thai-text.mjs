@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ALLOWED = new Set(['English', 'QR', 'PIN', 'USB', 'LAN', 'Wi-Fi', 'WiFi', 'PNG', 'JPEG', 'JPG', 'GIF', 'MP4', 'WebM', 'ZIP', 'JSON', 'CSV', 'PDF', 'PDPA', 'LINE',
+const ALLOWED = new Set(['English', 'Gemini', 'API', 'QR', 'PIN', 'USB', 'LAN', 'Wi-Fi', 'WiFi', 'PNG', 'JPEG', 'JPG', 'GIF', 'MP4', 'WebM', 'ZIP', 'JSON', 'CSV', 'PDF', 'PDPA', 'LINE',
   'Keepsake', 'Studio', 'Box', 'KOKO', 'MEMORY', 'Windows', 'Mac', 'macOS', 'Canon', 'Nikon', 'Sony', 'EOS', 'Webcam', 'Utility', 'digiCamControl', 'Cloudflare',
   'Tunnel', 'Android', 'iPhone', 'iPad', 'Google', 'Epson', 'DNP', 'Facebook', 'Instagram', 'TikTok', 'Boomerang', 'HDMI', 'FTP', 'COM', 'ESC', 'POS', 'Esc',
   'Enter', 'Ctrl', 'Shift', 'Alt', 'Tab', 'Space', 'ID', 'URL', 'IP', 'AI', 'SD', 'RAW', 'LUT', 'Glam', 'mm', 'px', 'fps', 'MB', 'GB', 'KB', 'Free', 'Pro', 'Booth',

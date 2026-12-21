@@ -35,6 +35,7 @@ export type PhotoRecord = SavedPhoto & { fileName: string; mimeType: 'image/jpeg
 export type FontRecord = { id: string; name: string; fileName: string; format: 'ttf' | 'otf' | 'woff' | 'woff2'; byteLength: number; addedAt: string };
 export type { MosaicSettings, MosaicSize } from './mosaic';
 import type { MosaicSettings, MosaicSize } from './mosaic';
+import type { AiStyleId } from './ai-style';
 export type SlideshowSettings = { enabled: boolean; secondsPerSlide: 4 | 6 | 10; limit: 20 | 50 | 100 };
 export type SavedVideo = { id: string; width: number; height: number; byteLength: number; durationMs: number; sha256: string; savedAt: string; eventId?: string; cloudUploaded?: boolean };
 export type VideoRecord = SavedVideo & { fileName: string; mimeType: 'video/webm' | 'image/gif' };
@@ -205,6 +206,12 @@ export type Bridge = {
   readMosaicTarget(): Promise<string | null>;
   /** Small copy (240 px, or 480 px with large) of a photo on the wall, as a JPEG data URL. */
   readMosaicPhoto(id: string, large?: boolean): Promise<string>;
+  /** AI photo styles (shared/ai-style.ts): whether a Google Gemini key is saved on this computer (the key itself never comes back). */
+  getAiKeyStatus(): Promise<{ configured: boolean; encryption: boolean }>;
+  /** Saves (string) or removes (null) the key. */
+  saveAiKey(value: string | null): Promise<{ configured: boolean; encryption: boolean }>;
+  /** Restyles one photo; errors are 'ai_style:<code>' (AiStyleErrorCode). */
+  aiStylePhoto(bytes: Uint8Array, style: AiStyleId): Promise<{ mimeType: string; bytes: Uint8Array }>;
   listFonts(): Promise<FontRecord[]>;
   importFonts(): Promise<{ added: FontRecord[]; failed: string[] }>;
   addFontBytes(fileName: string, bytes: Uint8Array): Promise<FontRecord>;

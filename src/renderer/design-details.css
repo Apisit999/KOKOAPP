@@ -1072,3 +1072,10 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .guest-preview-controls .slideshow-settings .segmented-control { display: flex; flex-wrap: wrap; min-width: 0 }
 .guest-preview-controls .slideshow-settings input[type=range] { width: 100% }
 .guest-preview-controls .slideshow-settings .template-field { min-width: 0; overflow: hidden }
+/* AI photo styles: template editor field and the key block in machine settings. */
+.ai-style-field { border: 1px solid rgba(214,179,106,.25); border-radius: 8px; padding: 10px 12px }
+.ai-style-warning { margin: 8px 0 0; color: #b4261a; font-weight: 600 }
+.ai-key-settings .ai-key-state { font-weight: 600 }
+.ai-key-settings .settings-actions { display: flex; gap: 10px; flex-wrap: wrap }
+.settings.ai-key-settings label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: start }
+.settings.ai-key-settings input[type=password] { width: 100%; max-width: 520px; min-height: 42px; padding: 0 12px }

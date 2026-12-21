@@ -8,6 +8,7 @@ import { cameraManager } from './ui-common';
 import { applyTemplateLook, drawComposition, loadSavedTemplates, printableSheet, type GuestTemplate } from './templates';
 import { swapBackground } from './camera/background-swap';
 import { addFaceProps, startLiveFaceProps } from './camera/face-tracking';
+import { aiStyleErrorText, applyAiStyle } from './camera/ai-style-apply';
 import { confirmDialog } from './touch';
 import { friendlyErrorText } from './error-text';
 import { eventPrinted, loadPrintLimits, recordEventPrints } from './print-limits-store';
@@ -161,6 +162,7 @@ export function ShootPage({ th, storageReady, onCapture, onOpenTemplates, onOpen
       let blob = await cameraManager.captureStill(video.current);
       setFlash(true); window.setTimeout(() => setFlash(false), 220);
       if (template.greenScreen) { try { blob = (await swapBackground(blob, template.greenScreen)).blob; } catch { /* keep the original */ } }
+      if (template.aiStyle) { setMessage(t('กำลังแปลงภาพด้วย AI…', 'Applying the AI style…')); try { blob = await applyAiStyle(blob, template.aiStyle); setMessage(''); } catch (error) { setMessage(aiStyleErrorText(error, th)); } }
       if (template.faceProps?.length) { try { blob = (await addFaceProps(blob, template.faceProps)).blob; } catch { /* keep the photo without props */ } }
       setReview({ blob, url: URL.createObjectURL(blob) });
     } catch { setTick(null); setMessage(t('ถ่ายไม่สำเร็จ ลองกดถ่ายอีกครั้ง', 'Could not take the photo. Press shoot again.')); }

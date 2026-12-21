@@ -58,6 +58,7 @@
     "test:ai-background": "node --test tests/person-mask.test.cjs tests/chroma-key.test.cjs",
     "test:face-props": "node --test tests/face-props.test.cjs",
     "test:mosaic": "node --test tests/mosaic.test.cjs",
+    "test:ai-style": "node --test tests/ai-style.test.cjs",
     "test:gif": "node --test tests/gif-encoder.test.cjs tests/video-store.test.cjs tests/guest-gallery.test.cjs",
     "test:font-store": "node --test tests/font-store.test.cjs",
     "test:error-text": "node --test tests/error-text.test.cjs",

@@ -10,6 +10,7 @@ import { VideoStore } from './services/video-store';
 import { FontStore, MAX_FONT_BYTES } from './services/font-store';
 import { normalizeSlideshowSettings, pickSlideshowPhotoIds } from '../shared/slideshow';
 import { MOSAIC_GRIDS, normalizeMosaicSettings, pickMosaicPhotoIds } from '../shared/mosaic';
+import { AiStyleError, isAiStyle, styleWithGemini, validGeminiKey } from '../shared/ai-style';
 import { clampReceiptCopies, normalizeReceiptSettings } from '../shared/receipt-settings';
 import { buildReceipt, rasterFromRgba, RASTER_MAX_HEIGHT, RASTER_MAX_WIDTH, type ReceiptRaster } from './services/escpos-receipt';
 import { darkRatio, LOGO_INVERT_ABOVE, rgbaFromPremultipliedBgra } from '../shared/receipt-raster';
@@ -1233,6 +1234,38 @@ app.on('ready', () => {
     const scale = Math.min(1, longest / Math.max(size.width, size.height));
     const shown = scale < 1 ? image.resize({ width: Math.round(size.width * scale), height: Math.round(size.height * scale), quality: 'good' }) : image;
     return `data:image/jpeg;base64,${shown.toJPEG(82).toString('base64')}`;
+  });
+  // AI photo styles (shared/ai-style.ts): the owner's Google Gemini key, encrypted with the system key store, is only ever
+  // read here; the window can save, remove or ask "is there a key", and send a photo to restyle.
+  const aiKeyFile = () => path.join(dataDir(), 'ai-key.json');
+  const readAiKey = () => {
+    try { if (!safeStorage.isEncryptionAvailable()) return null; const stored = JSON.parse(readFileSync(aiKeyFile(), 'utf8')); return typeof stored.gemini === 'string' ? safeStorage.decryptString(Buffer.from(stored.gemini, 'base64')) : null; }
+    catch { return null; }
+  };
+  ipcMain.handle('koko:ai-key-status', event => { trusted(event); return { configured: readAiKey() !== null, encryption: safeStorage.isEncryptionAvailable() }; });
+  ipcMain.handle('koko:ai-key-save', (event, value: unknown) => {
+    trusted(event);
+    if (value === null) { try { unlinkSync(aiKeyFile()); } catch { /* already gone */ } return { configured: false, encryption: safeStorage.isEncryptionAvailable() }; }
+    const key = typeof value === 'string' ? value.trim() : '';
+    if (!validGeminiKey(key)) throw new Error('ai_style:bad_key');
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this device.');
+    const temporaryFile = `${aiKeyFile()}.tmp`;
+    try { mkdirSync(dataDir(), { recursive: true }); writeFileSync(temporaryFile, JSON.stringify({ gemini: safeStorage.encryptString(key).toString('base64') }), { encoding: 'utf8', mode: 0o600 }); renameSync(temporaryFile, aiKeyFile()); }
+    catch (error) { try { unlinkSync(temporaryFile); } catch { /* Keep the original error. */ } throw error; }
+    log('ai-key-saved');
+    return { configured: true, encryption: true };
+  });
+  ipcMain.handle('koko:ai-style-photo', async (event, value: unknown, style: unknown) => {
+    trusted(event);
+    if (!(value instanceof Uint8Array) || !isAiStyle(style)) throw new Error('ai_style:failed');
+    const key = readAiKey();
+    if (!key) throw new Error('ai_style:no_key');
+    const png = value[0] === 0x89 && value[1] === 0x50, jpeg = value[0] === 0xff && value[1] === 0xd8;
+    if (!png && !jpeg) throw new Error('ai_style:failed');
+    const size = nativeImage.createFromBuffer(Buffer.from(value)).getSize();
+    if (!size.width || !size.height) throw new Error('ai_style:failed');
+    try { return await styleWithGemini(net.fetch as unknown as typeof fetch, key, value, png ? 'image/png' : 'image/jpeg', style, size); }
+    catch (error) { const code = error instanceof AiStyleError ? error.code : 'failed'; log(`ai-style-failed ${code}`); throw new Error(`ai_style:${code}`); }
   });
   ipcMain.handle('koko:display-open-state', event => { trusted(event); return Boolean(guestDisplayWindow && !guestDisplayWindow.isDestroyed()); });
   ipcMain.handle('koko:display-publish', (event, value: unknown) => {

@@ -11,6 +11,7 @@ import { CameraError, type CameraDevice, type CameraStatus } from './camera/came
 import { videoLooksLikeNoSignal } from './camera/no-signal-check';
 import { swapBackground } from './camera/background-swap';
 import { addFaceProps, startLiveFaceProps } from './camera/face-tracking';
+import { aiStyleErrorText, applyAiStyle } from './camera/ai-style-apply';
 import { waitForCaptureDelay } from './camera/capture-delay';
 import { Icon } from './icons';
 import { applyTemplateLook, drawComposition, guestExtraShots, printableSheet } from './templates';
@@ -464,6 +465,12 @@ export function CameraPanel({ th, onStatus, onCapture, onVideoCapture, storageRe
                 blob = swapped.blob;
                 if (!swapped.swapped) setCaptureNotice(th ? 'ไม่พบคนในภาพ จึงบันทึกรูปต้นฉบับ' : 'Nobody was found in the photo, so the original was saved.');
               } catch { setCaptureNotice(th ? 'เปลี่ยนฉากหลังไม่สำเร็จ บันทึกรูปต้นฉบับแทน' : 'Could not swap the background; the original photo was saved instead.'); }
+            }
+            // AI style (Google Gemini): the slow, online step; a failure keeps the camera photo and says why.
+            if (guestMode && guestTemplate?.aiStyle) {
+              setCaptureNotice(th ? 'กำลังแปลงภาพด้วย AI…' : 'Applying the AI style…');
+              try { blob = await applyAiStyle(blob, guestTemplate.aiStyle); setCaptureNotice(''); }
+              catch (error) { setCaptureNotice(aiStyleErrorText(error, th)); }
             }
             // AR face props go on before the look, so the whole picture gets the same colours.
             if (guestMode && guestTemplate?.faceProps?.length) { try { blob = (await addFaceProps(blob, guestTemplate.faceProps)).blob; } catch { /* keep the photo without props */ } }
