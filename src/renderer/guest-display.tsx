@@ -3,6 +3,7 @@ import type { GuestDisplayPayload } from '../shared/contract';
 import { guestScreenVars, useGuestScreen } from './guest-screen-ui';
 import { screenText } from '../shared/guest-screen';
 import { advanceSlideshow, DEFAULT_SLIDESHOW, slideshowShouldRun, type SlideshowState } from '../shared/slideshow';
+import { MosaicCanvas, mosaicPlacements, useMosaic } from './mosaic-view';
 
 export function GuestDisplay() {
   const [payload, setPayload] = useState<GuestDisplayPayload>({ language: 'th', eventName: '', status: 'connecting', mediaMode: 'photo', countdown: null, resultCount: 0, previewDataUrl: '', qrDataUrl: '', message: 'กำลังเชื่อมต่อหน้าจอเจ้าหน้าที่' });
@@ -48,7 +49,10 @@ export function GuestDisplay() {
     const timer = window.setInterval(tick, 1000);
     return () => { alive = false; window.clearInterval(timer); };
   }, [slideshow, boothBusy, slide]);
-  const slideshowOn = !boothBusy && slide !== null;
+  // Photo mosaic wall: when the open event has one, it takes the slideshow's place while nobody is shooting.
+  const mosaic = useMosaic(3000);
+  const mosaicOn = !boothBusy && mosaic !== null && mosaic.list.enabled;
+  const slideshowOn = !mosaicOn && !boothBusy && slide !== null;
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') void window.koko.closeGuestDisplay(); };
     window.addEventListener('keydown', closeOnEscape);
@@ -56,6 +60,7 @@ export function GuestDisplay() {
   }, []);
   return <main className={`guest-display guest-display-themed${screen.style.showBrand ? '' : ' no-brand'}${slideshowOn ? ' guest-display-slideshow' : ''}`} lang={payload.language} style={guestScreenVars(screen)}>
     <header className="koko-header-brand"><img src="./koko-studio-mark.png" alt="" /><div><span className="brand-wordmark" lang="en">Keepsake</span><span className="brand-subtitle">STUDIO · BY KOKO MEMORY</span></div><span className="guest-display-event">{payload.eventName}</span></header>
+    {mosaicOn && mosaic && <section className="guest-display-mosaic" aria-live="off"><MosaicCanvas data={mosaic} blend={mosaic.list.blend} animateNew /><span className="guest-display-mosaic-count">{th ? `ภาพของแขก ${mosaicPlacements(mosaic).loaded.length} / ${mosaic.grid.cols * mosaic.grid.rows}` : `${mosaicPlacements(mosaic).loaded.length} / ${mosaic.grid.cols * mosaic.grid.rows} guest photos`}</span></section>}
     {slideshowOn && slide && <section className="guest-display-slides" aria-live="off"><img key={slide.id} className="guest-display-slide" src={slide.url} alt="" />{slide.latest && <span className="guest-display-latest">{th ? 'ภาพล่าสุด' : 'Latest'}</span>}</section>}
     <section className="guest-display-stage">
       {payload.previewDataUrl ? <img className="guest-display-preview" src={payload.previewDataUrl} alt={th ? 'ภาพสดจากกล้อง' : 'Live camera preview'} /> : <div className="guest-display-placeholder"><span>◉</span><p>{th ? 'เตรียมตัวให้พร้อม แล้วมาสร้างภาพที่ระลึกกัน' : 'Get ready to make a memory.'}</p></div>}

@@ -33,6 +33,8 @@ export type PhotoRecoveryIssue = { kind: 'orphan-photo' | 'incomplete-write' | '
 export type SavedPhoto = { id: string; width: number; height: number; byteLength: number; sha256: string; savedAt: string; eventId?: string; cloudUploaded?: boolean };
 export type PhotoRecord = SavedPhoto & { fileName: string; mimeType: 'image/jpeg' };
 export type FontRecord = { id: string; name: string; fileName: string; format: 'ttf' | 'otf' | 'woff' | 'woff2'; byteLength: number; addedAt: string };
+export type { MosaicSettings, MosaicSize } from './mosaic';
+import type { MosaicSettings, MosaicSize } from './mosaic';
 export type SlideshowSettings = { enabled: boolean; secondsPerSlide: 4 | 6 | 10; limit: 20 | 50 | 100 };
 export type SavedVideo = { id: string; width: number; height: number; byteLength: number; durationMs: number; sha256: string; savedAt: string; eventId?: string; cloudUploaded?: boolean };
 export type VideoRecord = SavedVideo & { fileName: string; mimeType: 'video/webm' | 'image/gif' };
@@ -196,6 +198,13 @@ export type Bridge = {
   saveTemplatesMirror(value: string): Promise<void>;
   getSlideshowPhotoIds(): Promise<{ settings: SlideshowSettings; ids: string[] }>;
   readSlideshowPhoto(id: string): Promise<string>;
+  /** Photo mosaic wall of the open event (shared/mosaic.ts). eventId null = no event open. */
+  getMosaicSettings(): Promise<MosaicSettings & { eventId: string | null }>;
+  saveMosaicSettings(value: MosaicSettings): Promise<MosaicSettings & { eventId: string | null }>;
+  getMosaicList(): Promise<{ enabled: boolean; size: MosaicSize; blend: number; hasTarget: boolean; updatedAt: string; ids: string[] }>;
+  readMosaicTarget(): Promise<string | null>;
+  /** Small copy (240 px, or 480 px with large) of a photo on the wall, as a JPEG data URL. */
+  readMosaicPhoto(id: string, large?: boolean): Promise<string>;
   listFonts(): Promise<FontRecord[]>;
   importFonts(): Promise<{ added: FontRecord[]; failed: string[] }>;
   addFontBytes(fileName: string, bytes: Uint8Array): Promise<FontRecord>;

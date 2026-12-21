@@ -9,6 +9,7 @@ import { PhotoStore, validateStorageRoot, type PhotoRecord } from './services/ph
 import { VideoStore } from './services/video-store';
 import { FontStore, MAX_FONT_BYTES } from './services/font-store';
 import { normalizeSlideshowSettings, pickSlideshowPhotoIds } from '../shared/slideshow';
+import { MOSAIC_GRIDS, normalizeMosaicSettings, pickMosaicPhotoIds } from '../shared/mosaic';
 import { clampReceiptCopies, normalizeReceiptSettings } from '../shared/receipt-settings';
 import { buildReceipt, rasterFromRgba, RASTER_MAX_HEIGHT, RASTER_MAX_WIDTH, type ReceiptRaster } from './services/escpos-receipt';
 import { darkRatio, LOGO_INVERT_ABOVE, rgbaFromPremultipliedBgra } from '../shared/receipt-raster';
@@ -1180,6 +1181,58 @@ app.on('ready', () => {
     const scale = Math.min(1, 1600 / Math.max(size.width, size.height));
     const shown = scale < 1 ? image.resize({ width: Math.round(size.width * scale), height: Math.round(size.height * scale), quality: 'good' }) : image;
     return `data:image/jpeg;base64,${shown.toJPEG(85).toString('base64')}`;
+  });
+  // Photo mosaic wall (shared/mosaic.ts): settings per event in userData/mosaic/<event>.json. The guest display shows it; the
+  // operator window previews and exports it. Both may read the list and small copies of the photos on it, nothing else.
+  const mosaicFile = (eventId: string) => path.join(dataDir(), 'mosaic', `${eventId.replace(/[^A-Za-z0-9-]/g, '')}.json`);
+  const mosaicEventId = () => { const id = events().active()?.id; return id && /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : null; };
+  const readMosaic = (eventId: string | null) => {
+    if (!eventId) return { settings: normalizeMosaicSettings(undefined), updatedAt: '' };
+    try { const stored = JSON.parse(readFileSync(mosaicFile(eventId), 'utf8')); return { settings: normalizeMosaicSettings(stored), updatedAt: typeof stored.updatedAt === 'string' ? stored.updatedAt : '' }; }
+    catch { return { settings: normalizeMosaicSettings(undefined), updatedAt: '' }; }
+  };
+  const mosaicCaller = (event: Electron.IpcMainInvokeEvent) => { try { guestDisplayOnly(event); } catch { trusted(event); } };
+  let mosaicCache: { at: number; eventId: string | null; ids: string[] } = { at: 0, eventId: null, ids: [] };
+  const mosaicIds = () => {
+    const eventId = mosaicEventId();
+    if (Date.now() - mosaicCache.at < 1500 && mosaicCache.eventId === eventId) return mosaicCache.ids;
+    const root = configuredPhotoRoot();
+    if (!root || !eventId) return [];
+    const all: ReturnType<ReturnType<typeof captureSessions>['list']> = [];
+    for (let offset = 0; offset < 20_000; offset += 200) { const page = captureSessions().list(200, offset); all.push(...page); if (page.length < 200) break; }
+    const store = getPhotoStore(root), cells = MOSAIC_GRIDS.XL.cols * MOSAIC_GRIDS.XL.rows;
+    const ids = pickMosaicPhotoIds(all, eventId, cells * 2).filter(id => { try { store.readPhoto(id); return true; } catch { return false; } }).slice(0, cells);
+    mosaicCache = { at: Date.now(), eventId, ids };
+    return ids;
+  };
+  ipcMain.handle('koko:mosaic-settings-get', event => { trusted(event); const eventId = mosaicEventId(); return { eventId, ...readMosaic(eventId).settings }; });
+  ipcMain.handle('koko:mosaic-settings-save', (event, value: unknown) => {
+    trusted(event);
+    const eventId = mosaicEventId();
+    if (!eventId) throw new Error('Open an event first');
+    const next = normalizeMosaicSettings(value), file = mosaicFile(eventId), temporaryFile = `${file}.tmp`;
+    try { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(temporaryFile, JSON.stringify({ ...next, updatedAt: new Date().toISOString() }), { encoding: 'utf8', mode: 0o600 }); renameSync(temporaryFile, file); }
+    catch (error) { try { unlinkSync(temporaryFile); } catch { /* Keep the original error. */ } throw error; }
+    return { eventId, ...next };
+  });
+  /** Settings without the big picture (it is fetched once per change with koko:mosaic-target) and the photos on the wall, oldest first. */
+  ipcMain.handle('koko:mosaic-list', event => {
+    mosaicCaller(event);
+    const { settings, updatedAt } = readMosaic(mosaicEventId());
+    return { enabled: settings.enabled, size: settings.size, blend: settings.blend, hasTarget: settings.target !== null, updatedAt, ids: settings.target ? mosaicIds() : [] };
+  });
+  ipcMain.handle('koko:mosaic-target', event => { mosaicCaller(event); return readMosaic(mosaicEventId()).settings.target; });
+  ipcMain.handle('koko:mosaic-photo', (event, id: unknown, large: unknown) => {
+    mosaicCaller(event);
+    if (typeof id !== 'string' || !mosaicIds().includes(id)) throw new Error('Photo is not on the mosaic');
+    const root = configuredPhotoRoot();
+    if (!root) throw new Error('Photo storage is not configured');
+    const image = nativeImage.createFromBuffer(Buffer.from(getPhotoStore(root).readPhoto(id).bytes));
+    if (image.isEmpty()) throw new Error('Photo could not be decoded');
+    const size = image.getSize(), longest = large === true ? 480 : 240;
+    const scale = Math.min(1, longest / Math.max(size.width, size.height));
+    const shown = scale < 1 ? image.resize({ width: Math.round(size.width * scale), height: Math.round(size.height * scale), quality: 'good' }) : image;
+    return `data:image/jpeg;base64,${shown.toJPEG(82).toString('base64')}`;
   });
   ipcMain.handle('koko:display-open-state', event => { trusted(event); return Boolean(guestDisplayWindow && !guestDisplayWindow.isDestroyed()); });
   ipcMain.handle('koko:display-publish', (event, value: unknown) => {

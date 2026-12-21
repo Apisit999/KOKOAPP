@@ -1053,3 +1053,22 @@ html.touch ::-webkit-scrollbar { width: 14px; height: 14px; }
 .inline-advanced > summary::before { content: '＋'; color: var(--gold) }
 .inline-advanced[open] > summary::before { content: '－' }
 .inline-advanced label { display: grid; gap: 4px; margin: 6px 0 8px; font-size: 13px }
+/* Photo mosaic wall (mosaic-view.tsx): guest display, operator preview, newest photo flying into its cell. */
+.mosaic-box { position: relative; display: grid; place-items: center; width: 100%; height: 100% }
+.mosaic-frame { position: relative; overflow: hidden }
+.mosaic-canvas { display: block }
+.mosaic-arrive { position: absolute; left: 30%; top: 20%; width: 40%; height: 60%; object-fit: cover; border: 4px solid #f2d98d; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: mosaic-pop .5s ease; transition: left 1s ease-in-out, top 1s ease-in-out, width 1s ease-in-out, height 1s ease-in-out, border-width 1s, border-radius 1s, opacity .6s 1s }
+.mosaic-arrive.landed { border-width: 0; border-radius: 0; box-shadow: none; opacity: 0 }
+@keyframes mosaic-pop { from { transform: scale(.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .mosaic-arrive { animation: none; transition: none } }
+.guest-display-mosaic { position: fixed; z-index: 5; inset: 0; display: grid; background: #050505; padding: 2vmin }
+.guest-display-mosaic-count { position: absolute; right: 32px; bottom: 24px; padding: 10px 20px; border: 1px solid rgba(216,181,106,.5); border-radius: 30px; background: rgba(9,9,9,.78); color: #f2d98d; font-size: 22px }
+.mosaic-preview { height: 260px; margin: 10px 0; border-radius: 8px; background: #0b0b0b }
+.mosaic-count { margin: 4px 0 10px; font-weight: 600 }
+/* Slideshow and mosaic blocks fit the narrow guest-screen panel (the panel sizes children to their content). */
+.guest-preview-controls .slideshow-settings { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
+.guest-preview-controls .slideshow-settings input[type=file] { max-width: 100%; min-width: 0 }
+.guest-preview-controls .slideshow-settings .setting-row { display: grid; gap: 6px; min-width: 0 }
+.guest-preview-controls .slideshow-settings .segmented-control { display: flex; flex-wrap: wrap; min-width: 0 }
+.guest-preview-controls .slideshow-settings input[type=range] { width: 100% }
+.guest-preview-controls .slideshow-settings .template-field { min-width: 0; overflow: hidden }
